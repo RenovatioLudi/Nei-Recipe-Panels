@@ -89,6 +89,7 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         public boolean transparent;
         public boolean showStatus;
         public String statusKey = "";
+        public Identifier drawn;
         public PanelLayout layout;
         public final List<RenderedSlot> items = new ArrayList<>();
     }
@@ -117,6 +118,7 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
             Vec3 cameraPos, ModelFeatureRenderer.CrumblingOverlay breakProgress) {
         BlockEntityRenderState.extractBase(be, state, breakProgress);
         state.items.clear();
+        state.drawn = null;
         state.hasSnapshot = be.hasSnapshot();
         if (!state.hasSnapshot) return;
 
@@ -142,23 +144,24 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
 
         state.showStatus = false;
         state.statusKey = "";
+        state.drawn = NEIRecipePanels.client.isNeiLoaded() ? PanelTextures.get(snapshot, settings) : null;
         state.layout = PanelLayout.compute(snapshot, settings);
 
         for (PanelLayout.SlotBox box : state.layout.inputSlots) {
-            extractSlot(state, box);
+            extractSlot(state, box, be.getLevel());
         }
         for (PanelLayout.SlotBox box : state.layout.outputSlots) {
-            extractSlot(state, box);
+            extractSlot(state, box, be.getLevel());
         }
         if (state.layout.catalystSlot != null) {
-            extractSlot(state, state.layout.catalystSlot);
+            extractSlot(state, state.layout.catalystSlot, be.getLevel());
         }
     }
 
-    private void extractSlot(PanelRenderState state, PanelLayout.SlotBox box) {
+    private void extractSlot(PanelRenderState state, PanelLayout.SlotBox box, net.minecraft.world.level.Level level) {
         if (box.stack().isEmpty()) return;
         RenderedSlot slot = new RenderedSlot(box);
-        itemModelResolver.updateForNonLiving(slot.itemState, box.stack(), ItemDisplayContext.GUI, null);
+        itemModelResolver.updateForTopItem(slot.itemState, box.stack(), ItemDisplayContext.GUI, level, null, 0);
         state.items.add(slot);
     }
 
@@ -186,6 +189,14 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
 
         poseStack.pushPose();
         beginFace(poseStack, face);
+
+        if (state.drawn != null) {
+            Identifier drawnTexture = state.drawn;
+            collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(drawnTexture),
+                    (pose, consumer) -> emitFullTexture(pose, consumer, half, 0.0f));
+            poseStack.popPose();
+            return;
+        }
 
         // 1. Backdrop, slots, and crafting arrow
         RenderType rt = RenderTypes.entityCutout(PANEL_BG);
