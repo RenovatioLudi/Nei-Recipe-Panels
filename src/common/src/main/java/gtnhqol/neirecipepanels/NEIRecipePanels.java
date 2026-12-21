@@ -65,8 +65,9 @@ public final class NEIRecipePanels {
 
         default void sendConfigurePanel(BlockPos pos, String name, boolean transparent) {}
 
-        default boolean isMissing(String recipeId) {
-            return false;
+        /** NEI's status of the saved recipe as a lang key; "" when it is fine or NEI is absent. */
+        default String statusKey(gtnhqol.neirecipepanels.recipe.RecipeSnapshot snapshot) {
+            return "";
         }
 
         default boolean isNeiLoaded() {

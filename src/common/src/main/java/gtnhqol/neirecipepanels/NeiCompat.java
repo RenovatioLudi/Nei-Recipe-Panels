@@ -24,6 +24,16 @@ public final class NeiCompat {
         return loaded;
     }
 
+    public static String statusKey(gtnhqol.neirecipepanels.recipe.RecipeSnapshot snapshot) {
+        if (!loaded) return "";
+        String key = NeiBridge.statusKey(snapshot);
+        return key == null ? "" : key;
+    }
+
+    public static void clearDrawings() {
+        if (loaded) NeiBridge.clearDrawings();
+    }
+
     public static boolean openPanelRecipe(CompoundTag snapshot, boolean usage) {
         return loaded && NeiBridge.openPanelRecipe(snapshot, usage);
     }

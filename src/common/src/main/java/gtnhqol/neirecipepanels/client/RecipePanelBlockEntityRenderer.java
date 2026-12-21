@@ -132,9 +132,10 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
             state.layout = PanelLayout.compute(null, settings);
             return;
         }
-        if (NEIRecipePanels.client.isMissing(snapshot.recipeId())) {
+        String nei = NEIRecipePanels.client.statusKey(snapshot);
+        if (nei.equals("neirecipepanels.recipe.missing") || nei.equals("neirecipepanels.recipe.loading")) {
             state.showStatus = true;
-            state.statusKey = "neirecipepanels.recipe.missing";
+            state.statusKey = nei;
             state.layout = PanelLayout.compute(null, settings);
             return;
         }
@@ -315,9 +316,9 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         if (snapshot == null) {
             showStatus = true;
             statusKey = "neirecipepanels.recipe.invalid";
-        } else if (NEIRecipePanels.client.isMissing(snapshot.recipeId())) {
+        } else if (isHidden(NEIRecipePanels.client.statusKey(snapshot))) {
             showStatus = true;
-            statusKey = "neirecipepanels.recipe.missing";
+            statusKey = NEIRecipePanels.client.statusKey(snapshot);
         }
 
         PanelLayout layout = PanelLayout.compute(showStatus ? null : snapshot, settings);
@@ -434,6 +435,10 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         if (Float.isNaN(entry.chance())) return "?%";
         int pct = Math.max(1, Math.round(entry.chance() * 100f));
         return pct + "%";
+    }
+
+    private static boolean isHidden(String key) {
+        return key.equals("neirecipepanels.recipe.missing") || key.equals("neirecipepanels.recipe.loading");
     }
 
     private static void beginFace(PoseStack poseStack, Direction face) {

@@ -75,8 +75,8 @@ public final class PanelClient {
             }
 
             @Override
-            public boolean isMissing(String recipeId) {
-                return recipeId != null && MISSING_RECIPES.contains(recipeId);
+            public String statusKey(gtnhqol.neirecipepanels.recipe.RecipeSnapshot snapshot) {
+                return NeiCompat.isLoaded() ? NeiCompat.statusKey(snapshot) : "";
             }
 
             @Override
@@ -93,6 +93,7 @@ public final class PanelClient {
 
     public static void onDisconnect() {
         MISSING_RECIPES.clear();
+        if (NeiCompat.isLoaded()) NeiCompat.clearDrawings();
         PanelConfig.Synced.reset();
     }
 

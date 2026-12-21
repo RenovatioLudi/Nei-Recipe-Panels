@@ -36,10 +36,12 @@ public final class RecipeSnapshot {
     private final List<SlotEntry> inputs;
     private final List<SlotEntry> outputs;
     private final List<SlotEntry> catalysts;
+    private final int[] selection;
 
     private RecipeSnapshot(CompoundTag document, String recipeId, String type,
-            List<SlotEntry> inputs, List<SlotEntry> outputs, List<SlotEntry> catalysts) {
+            List<SlotEntry> inputs, List<SlotEntry> outputs, List<SlotEntry> catalysts, int[] selection) {
         this.document = document.copy();
+        this.selection = selection;
         this.recipeId = recipeId;
         this.type = type;
         this.inputs = Collections.unmodifiableList(inputs);
@@ -48,8 +50,11 @@ public final class RecipeSnapshot {
     }
 
     public static RecipeSnapshot create(String recipeId, String type,
-            List<SlotEntry> inputs, List<SlotEntry> outputs, List<SlotEntry> catalysts) {
+            List<SlotEntry> inputs, List<SlotEntry> outputs, List<SlotEntry> catalysts, int[] selection) {
         CompoundTag tag = new CompoundTag();
+        if (selection != null && selection.length > 0 && selection.length <= MAX_SLOTS) {
+            tag.putIntArray("sel", selection);
+        }
         tag.putInt("ver", VERSION);
         tag.putString("recipeId", recipeId == null ? "" : recipeId);
         tag.putString("type", trim(type, MAX_TITLE));
@@ -81,7 +86,9 @@ public final class RecipeSnapshot {
             if (parsed == null) return null;
             catalysts = parsed;
         }
-        return new RecipeSnapshot(tag, recipeId, type, inputs, outputs, catalysts);
+        int[] sel = tag.contains("sel") ? NbtUtil.getIntArray(tag, "sel") : new int[0];
+        if (sel.length > MAX_SLOTS) return null;
+        return new RecipeSnapshot(tag, recipeId, type, inputs, outputs, catalysts, sel);
     }
 
     public static CompoundTag sanitize(CompoundTag raw, int maxSlots, int maxBytes) {
@@ -91,7 +98,7 @@ public final class RecipeSnapshot {
         RecipeSnapshot parsed = read(raw);
         if (parsed == null) return null;
         if (parsed.inputs.size() > maxSlots || parsed.outputs.size() > maxSlots) return null;
-        RecipeSnapshot clean = create(parsed.recipeId, parsed.type, parsed.inputs, parsed.outputs, parsed.catalysts);
+        RecipeSnapshot clean = create(parsed.recipeId, parsed.type, parsed.inputs, parsed.outputs, parsed.catalysts, parsed.selection);
         if (clean == null) return null;
         CompoundTag out = clean.toTag();
         return BoundedNbt.isWithinLimit(out, byteLimit) ? out : null;
@@ -109,6 +116,11 @@ public final class RecipeSnapshot {
 
     public String recipeId() {
         return recipeId;
+    }
+
+    /** One saved alternative index per input slot of NEI's RecipeInfo, as NEI's currentSelection gave it. */
+    public int[] selection() {
+        return selection.clone();
     }
 
     public String type() {

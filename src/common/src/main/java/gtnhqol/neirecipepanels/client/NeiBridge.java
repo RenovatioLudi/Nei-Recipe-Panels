@@ -6,7 +6,9 @@ import java.util.List;
 import codechicken.nei.api.API;
 import codechicken.nei.api.RecipeButton;
 import codechicken.nei.api.RecipeId;
+import codechicken.nei.api.RecipeDrawing;
 import codechicken.nei.api.RecipeInfo;
+import codechicken.nei.api.RecipeSelection;
 import gtnhqol.neirecipepanels.NEIRecipePanels;
 import gtnhqol.neirecipepanels.config.PanelConfig;
 import gtnhqol.neirecipepanels.recipe.RecipeSnapshot;
@@ -82,7 +84,9 @@ public final class NeiBridge {
     /** Captures a {@link RecipeSnapshot} from NEI's read-only {@link RecipeInfo}. */
     public static RecipeSnapshot capture(RecipeInfo recipe) {
         if (recipe == null || recipe.id() == null || recipe.outputs().isEmpty()) return null;
-        long sec = System.currentTimeMillis() / 1000L;
+        // The recipe must still be findable, and the alternatives NEI shows right now are what gets saved.
+        if (API.findRecipe(recipe.id()).isEmpty()) return null;
+        int[] selection = API.currentSelection(recipe).toArray();
 
         List<RecipeSnapshot.SlotEntry> inputs = new ArrayList<>();
         List<List<ItemStack>> rawInputs = recipe.inputs();
@@ -90,7 +94,7 @@ public final class NeiBridge {
         for (int i = 0; i < rawInputs.size(); i++) {
             List<ItemStack> options = rawInputs.get(i);
             if (options == null || options.isEmpty()) continue;
-            int chosenIdx = (int) (sec % options.size());
+            int chosenIdx = i < selection.length && selection[i] >= 0 && selection[i] < options.size() ? selection[i] : 0;
             ItemStack chosen = options.get(chosenIdx);
             if (chosen == null || chosen.isEmpty()) continue;
             boolean consumed = i < inFacts.size() ? inFacts.get(i).consumed() : true;
@@ -118,7 +122,7 @@ public final class NeiBridge {
         }
 
         String title = recipe.type() == null || recipe.type().isBlank() ? "Recipe" : recipe.type();
-        return RecipeSnapshot.create(recipe.id().asString(), title, inputs, outputs, catalysts);
+        return RecipeSnapshot.create(recipe.id().asString(), title, inputs, outputs, catalysts, selection);
     }
 
     /** Reopens a panel's imprinted recipe (or result usages when {@code usage} is true) in NEI. */
@@ -147,6 +151,43 @@ public final class NeiBridge {
         PanelClient.markMissing(snapshot.recipeId());
         PanelClient.chat("neirecipepanels.recipe.missing");
         return false;
+    }
+
+    private static final java.util.Map<String, RecipeDrawing> DRAWINGS = new java.util.LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<String, RecipeDrawing> eldest) {
+            return size() > 128;
+        }
+    };
+
+    /** NEI's drawing for a saved recipe; one per recipe and selection, kept so it finds its recipe again after reloads. */
+    public static RecipeDrawing drawing(RecipeSnapshot snapshot) {
+        String key = snapshot.recipeId() + "#" + java.util.Arrays.toString(snapshot.selection());
+        RecipeDrawing d = DRAWINGS.get(key);
+        if (d == null) {
+            RecipeId id = RecipeId.parse(snapshot.recipeId());
+            if (id == null) return null;
+            d = API.createRecipeDrawing(id, RecipeSelection.of(snapshot.selection()));
+            DRAWINGS.put(key, d);
+        }
+        return d;
+    }
+
+    /** The lang key of NEI's status for this snapshot, or "" when it is READY; null when NEI cannot say. */
+    public static String statusKey(RecipeSnapshot snapshot) {
+        RecipeDrawing d = drawing(snapshot);
+        if (d == null) return null;
+        return switch (d.status()) {
+            case READY -> "";
+            case CHOICES_ADJUSTED -> "neirecipepanels.recipe.choices_adjusted";
+            case MISSING -> "neirecipepanels.recipe.missing";
+            case AMBIGUOUS -> "neirecipepanels.recipe.ambiguous";
+            case LOADING -> "neirecipepanels.recipe.loading";
+        };
+    }
+
+    public static void clearDrawings() {
+        DRAWINGS.clear();
     }
 
     public static boolean openRecipesFor(ItemStack stack) {

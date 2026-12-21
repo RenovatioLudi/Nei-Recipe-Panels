@@ -25,6 +25,14 @@ public final class NbtUtil {
         //#endif
     }
 
+    public static int[] getIntArray(CompoundTag tag, String key) {
+        //#if >=26.1.2
+        return tag.getIntArray(key).orElse(new int[0]);
+        //#else
+        return tag.contains(key, Tag.TAG_INT_ARRAY) ? tag.getIntArray(key) : new int[0];
+        //#endif
+    }
+
     public static float getFloat(CompoundTag tag, String key, float fallback) {
         //#if >=26.1.2
         return tag.getFloatOr(key, fallback);

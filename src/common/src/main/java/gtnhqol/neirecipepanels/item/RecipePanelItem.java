@@ -169,8 +169,9 @@ public class RecipePanelItem extends Item {
                     .withStyle(ChatFormatting.GRAY));
         }
         out.accept(Component.translatable("tooltip.neirecipepanels.panel.hang").withStyle(ChatFormatting.DARK_GRAY));
-        if (NEIRecipePanels.client.isMissing(parsed.recipeId())) {
-            out.accept(Component.translatable("neirecipepanels.recipe.missing").withStyle(ChatFormatting.GOLD));
+        String status = NEIRecipePanels.client.statusKey(parsed);
+        if (!status.isEmpty()) {
+            out.accept(Component.translatable(status).withStyle(ChatFormatting.GOLD));
         }
     }
 
