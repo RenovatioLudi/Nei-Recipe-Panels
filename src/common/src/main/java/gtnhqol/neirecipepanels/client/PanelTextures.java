@@ -240,6 +240,254 @@ public final class PanelTextures {
             }
         }
     }
+//#elif 26.2
+import java.lang.reflect.Field;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import codechicken.nei.api.RecipeDrawing;
+import com.mojang.blaze3d.GpuFormat;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
+import gtnhqol.neirecipepanels.NEIRecipePanels;
+import gtnhqol.neirecipepanels.config.PanelConfig;
+import gtnhqol.neirecipepanels.config.PanelSettings;
+import gtnhqol.neirecipepanels.recipe.RecipeSnapshot;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.render.GuiRenderer;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.state.WindowRenderState;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.resources.Identifier;
+import org.joml.Vector4f;
+
+/**
+ * Draws a saved recipe once with NEI's RecipeDrawing into an offscreen texture and hands that texture to the wall
+ * panel renderer (26.2). The GUI there is recorded first and drawn later, so this keeps a private GuiRenderState and
+ * GuiRenderer, and points the renderer at our own target for the one draw.
+ * This class names NEI classes: call it only after checking that NEI is loaded.
+ */
+public final class PanelTextures {
+
+    private static final int MAX_PANELS = 128;
+    private static final int MAX_SIDE = 512;
+    private static final int TITLE_HEIGHT = 14;
+    private static final int MIN_BODY_WIDTH = 166;
+    private static final long EVICT_AFTER_NS = 10_000_000_000L;
+    private static final int TEXT_OPAQUE = 0xFF404040;
+    private static final int TEXT_TRANSPARENT = 0xFFFFFFFF;
+    private static final Identifier BG = NEIRecipePanels.id("textures/gui/panel_bg.png");
+    private static final int BG_SRC_W = 176, BG_SRC_H = 166, BG_BORDER = 5, BG_TEX = 256;
+
+    private static final Map<String, Entry> ENTRIES = new LinkedHashMap<>(16, 0.75f, true);
+    private static final ArrayDeque<String> QUEUE = new ArrayDeque<>();
+    private static int counter;
+    private static GuiRenderState state;
+    private static GuiRenderer renderer;
+    private static Field mainTargetField;
+
+    private PanelTextures() {}
+
+    private static final class Entry {
+        final String key;
+        final RecipeSnapshot snapshot;
+        final PanelSettings settings;
+        TextureTarget target;
+        Identifier location;
+        String renderedStatus;
+        boolean failed;
+        long lastUsed = System.nanoTime();
+
+        Entry(String key, RecipeSnapshot snapshot, PanelSettings settings) {
+            this.key = key;
+            this.snapshot = snapshot;
+            this.settings = settings;
+        }
+    }
+
+    /** A texture that borrows the target's colour attachment. */
+    private static final class PanelTexture extends AbstractTexture {
+        PanelTexture(RenderTarget target) {
+            this.texture = target.getColorTexture();
+            this.textureView = target.getColorTextureView();
+            this.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+        }
+
+        @Override
+        protected void releaseTextures() {}
+
+        @Override
+        public void close() {}
+    }
+
+    public static Identifier get(RecipeSnapshot snapshot, PanelSettings settings) {
+        String key = snapshot.recipeId() + "#" + Arrays.toString(snapshot.selection()) + "#" + settings.customName
+                + "#" + settings.transparent + "#" + PanelConfig.Client.supersample;
+        Entry e = ENTRIES.get(key);
+        if (e == null) {
+            if (ENTRIES.size() >= MAX_PANELS) evictOldest();
+            e = new Entry(key, snapshot, settings);
+            ENTRIES.put(key, e);
+            QUEUE.add(key);
+            return null;
+        }
+        e.lastUsed = System.nanoTime();
+        return e.failed ? null : e.location;
+    }
+
+    public static void tick() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        long now = System.nanoTime();
+        for (Iterator<Entry> it = ENTRIES.values().iterator(); it.hasNext();) {
+            Entry e = it.next();
+            if (now - e.lastUsed > EVICT_AFTER_NS) {
+                release(e);
+                it.remove();
+            }
+        }
+        String key = QUEUE.poll();
+        if (key == null) {
+            for (Entry e : ENTRIES.values()) {
+                if (e.location != null && !e.failed) {
+                    RecipeDrawing d = NeiBridge.drawing(e.snapshot);
+                    if (d != null && !d.status().name().equals(e.renderedStatus)) {
+                        key = e.key;
+                        break;
+                    }
+                }
+            }
+        }
+        Entry e = key == null ? null : ENTRIES.get(key);
+        if (e == null) return;
+        try {
+            render(mc, e);
+        } catch (RuntimeException | LinkageError | ReflectiveOperationException ex) {
+            NEIRecipePanels.LOG.warn("Could not draw recipe panel {}", e.snapshot.recipeId(), ex);
+            e.failed = true;
+        }
+    }
+
+    public static void clear() {
+        for (Entry e : ENTRIES.values()) release(e);
+        ENTRIES.clear();
+        QUEUE.clear();
+        if (renderer != null) {
+            renderer.close();
+            renderer = null;
+            state = null;
+        }
+    }
+
+    private static void evictOldest() {
+        Iterator<Entry> it = ENTRIES.values().iterator();
+        if (it.hasNext()) {
+            release(it.next());
+            it.remove();
+        }
+    }
+
+    private static void release(Entry e) {
+        Minecraft mc = Minecraft.getInstance();
+        if (e.location != null) mc.getTextureManager().release(e.location);
+        if (e.target != null) e.target.destroyBuffers();
+        e.target = null;
+        e.location = null;
+    }
+
+    private static void render(Minecraft mc, Entry e) throws ReflectiveOperationException {
+        RecipeDrawing drawing = NeiBridge.drawing(e.snapshot);
+        if (drawing == null) {
+            e.failed = true;
+            return;
+        }
+        RecipeDrawing.Status status = drawing.status();
+        e.renderedStatus = status.name();
+        if (status == RecipeDrawing.Status.MISSING || status == RecipeDrawing.Status.LOADING) {
+            release(e);
+            e.renderedStatus = status.name();
+            return;
+        }
+
+        int bodyW = Math.max(MIN_BODY_WIDTH, drawing.width());
+        int bodyH = drawing.height();
+        int side = Math.max(176, Math.max(bodyW + 24, bodyH + TITLE_HEIGHT + 24));
+        if (side > MAX_SIDE) {
+            e.failed = true;
+            return;
+        }
+        int ox = (side - bodyW) / 2;
+        int oy = TITLE_HEIGHT + (side - TITLE_HEIGHT - bodyH) / 2;
+        int ss = Math.max(1, PanelConfig.Client.supersample);
+        int px = side * ss;
+
+        if (e.target == null) {
+            e.target = new TextureTarget("neirecipepanels panel", px, px, true, GpuFormat.RGBA8_UNORM);
+            e.location = NEIRecipePanels.id("dynamic/panel_" + (counter++));
+            mc.getTextureManager().register(e.location, new PanelTexture(e.target));
+        }
+        RenderTarget target = e.target;
+        RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(target.getColorTexture(),
+                new Vector4f(0f, 0f, 0f, 0f), target.getDepthTexture(), 1.0);
+
+        if (state == null) {
+            state = new GuiRenderState();
+            renderer = new GuiRenderer(state, mc.gameRenderer.featureRenderDispatcher(), List.of());
+        }
+        GuiGraphicsExtractor g = new GuiGraphicsExtractor(mc, state, side, side);
+        Font font = mc.font;
+        if (!e.settings.transparent) drawBackdrop(g, side);
+        String title = e.settings.customName.isEmpty() ? drawing.title() : e.settings.customName;
+        if (title != null && !title.isEmpty()) {
+            String trimmed = font.plainSubstrByWidth(title, side - 16);
+            g.text(font, trimmed, (side - font.width(trimmed)) / 2, 5,
+                    e.settings.transparent ? TEXT_TRANSPARENT : TEXT_OPAQUE, false);
+        }
+        drawing.draw(g, ox, oy, 0);
+
+        if (mainTargetField == null) {
+            mainTargetField = GameRenderer.class.getDeclaredField("mainRenderTarget");
+            mainTargetField.setAccessible(true);
+        }
+        WindowRenderState window = mc.gameRenderer.gameRenderState().windowRenderState;
+        RenderTarget oldTarget = mc.gameRenderer.mainRenderTarget();
+        int w = window.width, h = window.height, scale = window.guiScale;
+        try {
+            mainTargetField.set(mc.gameRenderer, target);
+            window.width = px;
+            window.height = px;
+            window.guiScale = ss;
+            renderer.render();
+        } finally {
+            window.width = w;
+            window.height = h;
+            window.guiScale = scale;
+            mainTargetField.set(mc.gameRenderer, oldTarget);
+        }
+    }
+
+    private static void drawBackdrop(GuiGraphicsExtractor g, int side) {
+        int b = Math.min(BG_BORDER, side / 2);
+        int[] dx = { 0, b, side - b, side };
+        int[] sx = { 0, BG_BORDER, BG_SRC_W - BG_BORDER, BG_SRC_W };
+        int[] sy = { 0, BG_BORDER, BG_SRC_H - BG_BORDER, BG_SRC_H };
+        for (int ix = 0; ix < 3; ix++) {
+            for (int iy = 0; iy < 3; iy++) {
+                g.blit(RenderPipelines.GUI_TEXTURED, BG, dx[ix], dx[iy], sx[ix], sy[iy], dx[ix + 1] - dx[ix],
+                        dx[iy + 1] - dx[iy], sx[ix + 1] - sx[ix], sy[iy + 1] - sy[iy], BG_TEX, BG_TEX);
+            }
+        }
+    }
 //#else
 public final class PanelTextures {
     private PanelTextures() {}
