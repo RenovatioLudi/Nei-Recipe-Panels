@@ -3,4 +3,4 @@
 neoforge/ 1.21.1 26.1.2 26.2 26.3 26.4
 common/src/main/resources/assets/neirecipepanels/items/ 26.1.2 26.2 26.3 26.4
 common/src/main/resources/data/neirecipepanels/recipe/ 1.21.1 26.1.2 26.2 26.3 26.4
-common/src/main/java/gtnhqol/neirecipepanels/client/PanelGpu.java 26.2 26.3
+common/src/main/java/gtnhqol/neirecipepanels/client/PanelGpu.java 26.2 26.3 26.4

@@ -4,18 +4,25 @@ package gtnhqol.neirecipepanels.client;
 import com.mojang.blaze3d.GpuFormat;
 import com.mojang.blaze3d.textures.FilterMode;
 import net.minecraft.client.renderer.RenderPipelines;
-//#elif 26.3
+//#elif 26.3 26.4
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.textures.FilterMode;
 //#endif
 //#if 26.3
 import net.minecraft.client.renderer.RenderPipelines;
+//#elif 26.4
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureHandle;
 //#endif
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+//#if 26.2 26.3
 import net.minecraft.client.renderer.texture.AbstractTexture;
+//#endif
+import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import org.joml.Vector4f;
 
@@ -36,6 +43,28 @@ final class PanelGpu {
                 new Vector4f(0f, 0f, 0f, 0f), target.getDepthTexture(), 1.0);
     }
 
+    /** Registers the target's colour attachment as the texture `id`, without taking over its lifetime. */
+    static void register(Identifier id, RenderTarget target) {
+        //#if 26.2 26.3
+        Minecraft.getInstance().getTextureManager().register(id, new Borrowed(target));
+        //#else
+        TextureHandle handle = new TextureHandle() {
+            @Override
+            public com.mojang.renderpearl.api.textures.GpuTextureView textureView() {
+                return target.getColorTextureView();
+            }
+
+            @Override
+            public com.mojang.renderpearl.api.textures.GpuSampler sampler() {
+                return RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+            }
+        };
+        Minecraft.getInstance().getTextureManager().registerProvider(id,
+                new ExternalTextureProvider(handle, (name, path) -> {}));
+        //#endif
+    }
+
+    //#if 26.2 26.3
     /** A texture that borrows the target's colour attachment. */
     static final class Borrowed extends AbstractTexture {
         Borrowed(RenderTarget target) {
@@ -50,9 +79,14 @@ final class PanelGpu {
         @Override
         public void close() {}
     }
+    //#endif
 
     static void blit(GuiGraphicsExtractor g, Identifier id, int x, int y, int u, int v, int w, int h, int uw, int vh,
             int texW, int texH) {
+        //#if 26.2 26.3
         g.blit(RenderPipelines.GUI_TEXTURED, id, x, y, u, v, w, h, uw, vh, texW, texH);
+        //#else
+        g.blit(GuiPipeline.TEXTURED, id, x, y, u, v, w, h, uw, vh, texW, texH);
+        //#endif
     }
 }

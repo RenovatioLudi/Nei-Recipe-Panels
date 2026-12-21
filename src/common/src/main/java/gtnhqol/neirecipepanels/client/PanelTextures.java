@@ -240,7 +240,7 @@ public final class PanelTextures {
             }
         }
     }
-//#elif 26.2 26.3
+//#elif 26.2 26.3 26.4
 import java.lang.reflect.Field;
 import java.util.ArrayDeque;
 import java.util.Arrays;
@@ -414,7 +414,7 @@ public final class PanelTextures {
         if (e.target == null) {
             e.target = PanelGpu.newTarget(px);
             e.location = NEIRecipePanels.id("dynamic/panel_" + (counter++));
-            mc.getTextureManager().register(e.location, new PanelGpu.Borrowed(e.target));
+            PanelGpu.register(e.location, e.target);
         }
         RenderTarget target = e.target;
         PanelGpu.clear(target);
