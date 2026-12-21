@@ -1,0 +1,16 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="LGPL-3.0-or-later"
+
+[[mods]]
+modId="neirecipepanels_smoketest"
+version="0"
+displayName="NEI Recipe Panels smoke test driver (dev only)"
+description="Drives the client from neirecipepanels-smoketest/script.txt for the NEI Recipe Panels tests. Not for normal play."
+
+[[dependencies.neirecipepanels_smoketest]]
+modId="neirecipepanels"
+mandatory=true
+versionRange="[0,)"
+ordering="AFTER"
+side="CLIENT"
