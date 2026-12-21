@@ -20,7 +20,6 @@ import net.minecraft.world.item.component.TooltipDisplay;
 //#endif
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -30,7 +29,6 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -143,15 +141,6 @@ public class RecipePanelItem extends Item {
         if (be instanceof RecipePanelBlockEntity panel) {
             panel.setData(snapshot, getSettings(stack));
         }
-
-        // SoundType.WOOD has volume 1.0 and pitch 1.0 (GTNH: Block.soundTypeWood place sound at (volume + 1) / 2, pitch * 0.8).
-        //#if <26.4
-        level.playSound(null, placePos, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 1.0f, 0.8f);
-        //#else
-        net.minecraft.world.level.block.sounds.BlockSoundSet sounds = panelState.getSounds(level);
-        sounds.placeSound().ifPresent(sound -> level.playSound(null, placePos.getX() + 0.5, placePos.getY() + 0.5,
-                placePos.getZ() + 0.5, sound, SoundSource.BLOCKS, (sounds.volume() + 1.0f) / 2.0f, sounds.pitch() * 0.8f));
-        //#endif
 
         if (player == null || !player.isCreative()) {
             stack.shrink(1);
