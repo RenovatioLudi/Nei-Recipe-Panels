@@ -509,6 +509,10 @@ public final class NeiRecipePanelsSmoke {
     }
 
     private static void pressButton(Button b) throws ReflectiveOperationException {
+        //#if <=1.21.1
+        b.onPress();
+        if (true) return;
+        //#endif
         for (Class<?> c = b.getClass(); c != null; c = c.getSuperclass()) {
             for (Method m : c.getDeclaredMethods()) {
                 if (!m.getName().equals("onPress") || m.getParameterCount() > 1) continue;
