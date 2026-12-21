@@ -32,6 +32,14 @@ public final class PanelServer {
     public static void handleMakePanel(ServerPlayer player, byte[] snapshotBytes) {
         if (player == null || !player.isAlive()) return;
 
+        int maxBytes = Math.min(PanelConfig.Server.maxSnapshotBytes, BoundedNbt.MAX_BYTES);
+        CompoundTag raw = BoundedNbt.decode(snapshotBytes, maxBytes);
+        CompoundTag sanitized = RecipeSnapshot.sanitize(raw, PanelConfig.Server.maxIngredients, maxBytes);
+        if (sanitized == null) {
+            player.sendSystemMessage(Component.translatable("neirecipepanels.chat.badSnapshot"));
+            return;
+        }
+
         PanelConfig.PanelMode mode = PanelConfig.Server.panelMode;
         if (mode == PanelConfig.PanelMode.DISABLED) {
             player.sendSystemMessage(Component.translatable("neirecipepanels.chat.notAllowed"));
@@ -44,14 +52,6 @@ public final class PanelServer {
         }
         if (mode == PanelConfig.PanelMode.OP_ONLY && !isOp(player)) {
             player.sendSystemMessage(Component.translatable("neirecipepanels.chat.notAllowed"));
-            return;
-        }
-
-        int maxBytes = Math.min(PanelConfig.Server.maxSnapshotBytes, BoundedNbt.MAX_BYTES);
-        CompoundTag raw = BoundedNbt.decode(snapshotBytes, maxBytes);
-        CompoundTag sanitized = RecipeSnapshot.sanitize(raw, PanelConfig.Server.maxIngredients, maxBytes);
-        if (sanitized == null) {
-            player.sendSystemMessage(Component.translatable("neirecipepanels.chat.badSnapshot"));
             return;
         }
 
@@ -95,7 +95,7 @@ public final class PanelServer {
 
     private static boolean consumeBlueprint(ServerPlayer player) {
         Inventory inv = player.getInventory();
-        for (int i = 0; i < inv.getContainerSize(); i++) {
+        for (int i = 0; i < Inventory.INVENTORY_SIZE; i++) {
             ItemStack stack = inv.getItem(i);
             if (!stack.isEmpty() && stack.is(NEIRecipePanels.recipeBlueprintItem)) {
                 stack.shrink(1);

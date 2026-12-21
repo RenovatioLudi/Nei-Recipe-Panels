@@ -189,7 +189,7 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         // 1. Backdrop, slots, and crafting arrow
         RenderType rt = RenderTypes.entityCutout(PANEL_BG);
         collector.submitCustomGeometry(poseStack, rt, (pose, consumer) -> {
-            if (!state.transparent) {
+            if (!state.transparent || state.showStatus) {
                 emitNineSlice(pose, consumer, side, half, pxScale, 0.0f);
             }
             if (!state.showStatus) {
@@ -209,7 +209,7 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
 
         // 2. Title & status text
         int textColor = 0xFF000000 | (state.transparent ? TEXT_TRANSPARENT : TEXT_OPAQUE);
-        boolean shadow = state.transparent;
+        boolean shadow = false;
         if (!layout.title.isEmpty()) {
             String trimmed = font.plainSubstrByWidth(layout.title, side - 16);
             float tx = (side - font.width(trimmed)) * 0.5f;

@@ -203,7 +203,7 @@ public class RecipePanelBlock extends Block implements EntityBlock {
             ItemStack stack = panelStackFor(panel);
             if (!stack.isEmpty()) return stack;
         }
-        return new ItemStack(NEIRecipePanels.recipePanelItem);
+        return ItemStack.EMPTY;
     }
 
     public static ItemStack panelStackFor(RecipePanelBlockEntity panel) {

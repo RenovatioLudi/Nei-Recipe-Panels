@@ -134,7 +134,7 @@ public final class PanelClient {
             return true;
         }
         Inventory inv = player.getInventory();
-        for (int i = 0; i < inv.getContainerSize(); i++) {
+        for (int i = 0; i < Inventory.INVENTORY_SIZE; i++) {
             if (isBlueprint(inv.getItem(i))) {
                 return true;
             }
@@ -151,6 +151,7 @@ public final class PanelClient {
      */
     public static boolean handleContainerKey(AbstractContainerScreen<?> screen, Slot hoveredSlot, int keyCode) {
         if (hoveredSlot == null || !hoveredSlot.hasItem() || !NeiCompat.isLoaded()) return false;
+        if (screen.getFocused() instanceof net.minecraft.client.gui.components.EditBox box && box.isFocused()) return false;
         boolean recipe = keyCode == InputConstants.KEY_R;
         boolean usage = keyCode == InputConstants.KEY_U;
         if (recipe == usage) return false;
