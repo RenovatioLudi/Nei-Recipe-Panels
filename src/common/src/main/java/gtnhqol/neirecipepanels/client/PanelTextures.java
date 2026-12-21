@@ -240,7 +240,7 @@ public final class PanelTextures {
             }
         }
     }
-//#elif 26.2
+//#elif 26.2 26.3
 import java.lang.reflect.Field;
 import java.util.ArrayDeque;
 import java.util.Arrays;
@@ -250,11 +250,9 @@ import java.util.List;
 import java.util.Map;
 
 import codechicken.nei.api.RecipeDrawing;
-import com.mojang.blaze3d.GpuFormat;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
 import gtnhqol.neirecipepanels.NEIRecipePanels;
 import gtnhqol.neirecipepanels.config.PanelConfig;
 import gtnhqol.neirecipepanels.config.PanelSettings;
@@ -264,12 +262,9 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.state.WindowRenderState;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.Identifier;
-import org.joml.Vector4f;
 
 /**
  * Draws a saved recipe once with NEI's RecipeDrawing into an offscreen texture and hands that texture to the wall
@@ -313,21 +308,6 @@ public final class PanelTextures {
             this.snapshot = snapshot;
             this.settings = settings;
         }
-    }
-
-    /** A texture that borrows the target's colour attachment. */
-    private static final class PanelTexture extends AbstractTexture {
-        PanelTexture(RenderTarget target) {
-            this.texture = target.getColorTexture();
-            this.textureView = target.getColorTextureView();
-            this.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
-        }
-
-        @Override
-        protected void releaseTextures() {}
-
-        @Override
-        public void close() {}
     }
 
     public static Identifier get(RecipeSnapshot snapshot, PanelSettings settings) {
@@ -432,13 +412,12 @@ public final class PanelTextures {
         int px = side * ss;
 
         if (e.target == null) {
-            e.target = new TextureTarget("neirecipepanels panel", px, px, true, GpuFormat.RGBA8_UNORM);
+            e.target = PanelGpu.newTarget(px);
             e.location = NEIRecipePanels.id("dynamic/panel_" + (counter++));
-            mc.getTextureManager().register(e.location, new PanelTexture(e.target));
+            mc.getTextureManager().register(e.location, new PanelGpu.Borrowed(e.target));
         }
         RenderTarget target = e.target;
-        RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(target.getColorTexture(),
-                new Vector4f(0f, 0f, 0f, 0f), target.getDepthTexture(), 1.0);
+        PanelGpu.clear(target);
 
         if (state == null) {
             state = new GuiRenderState();
@@ -483,7 +462,7 @@ public final class PanelTextures {
         int[] sy = { 0, BG_BORDER, BG_SRC_H - BG_BORDER, BG_SRC_H };
         for (int ix = 0; ix < 3; ix++) {
             for (int iy = 0; iy < 3; iy++) {
-                g.blit(RenderPipelines.GUI_TEXTURED, BG, dx[ix], dx[iy], sx[ix], sy[iy], dx[ix + 1] - dx[ix],
+                PanelGpu.blit(g, BG, dx[ix], dx[iy], sx[ix], sy[iy], dx[ix + 1] - dx[ix],
                         dx[iy + 1] - dx[iy], sx[ix + 1] - sx[ix], sy[iy + 1] - sy[iy], BG_TEX, BG_TEX);
             }
         }
