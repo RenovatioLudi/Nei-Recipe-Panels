@@ -17,6 +17,10 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 sourceSets.main.java.srcDir '../common/src/main/java'
 sourceSets.main.resources.srcDir '../common/src/main/resources'
 
+// Forge 1.20.1 handles container R/U keys via ScreenEvent.KeyPressed.Pre, so the mixin is not included here.
+sourceSets.main.java.exclude('gtnhqol/neirecipepanels/mixin/**')
+sourceSets.main.resources.exclude('neirecipepanels.mixins.json')
+
 legacyForge {
     version = "${minecraft_version}-${forge_version}"
 

@@ -1,39 +1,68 @@
 package gtnhqol.neirecipepanels.fabric;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import gtnhqol.neirecipepanels.NEIRecipePanels;
+import gtnhqol.neirecipepanels.client.PanelClient;
+import gtnhqol.neirecipepanels.client.RecipePanelBlockEntityRenderer;
+import gtnhqol.neirecipepanels.network.Packets;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-//#if <=1.21.1
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+//#if 1.20.1
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.minecraft.network.FriendlyByteBuf;
 //#else
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.minecraft.resources.Identifier;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 //#endif
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.KeyMapping;
+//#if <26.4
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
+//#else
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.core.Registry;
+//#endif
 
-/** The Fabric entry point (fabric.mod.json, "client"). */
+/** Fabric client entry point (1.20.1 - 26.4). */
 public final class FabricClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        //#if <=1.21.1
-        NEIRecipePanels.hello = KeyBindingHelper.registerKeyBinding(new KeyMapping(NEIRecipePanels.KEY_HELLO,
-                InputConstants.Type.KEYSYM, InputConstants.KEY_H, NEIRecipePanels.CATEGORY));
-        //#elif <=26.2
-        KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(NEIRecipePanels.MODID, "main"));
-        NEIRecipePanels.hello = KeyMappingHelper.registerKeyMapping(new KeyMapping(NEIRecipePanels.KEY_HELLO,
-                InputConstants.Type.KEYSYM, InputConstants.KEY_H, category));
+        //#if <26.4
+        BlockEntityRenderers.register(NEIRecipePanels.recipePanelBlockEntity, RecipePanelBlockEntityRenderer::new);
         //#else
-        KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(NEIRecipePanels.MODID, "main"));
-        NEIRecipePanels.hello = KeyMappingHelper.registerKeyMapping(new KeyMapping(NEIRecipePanels.KEY_HELLO,
-                InputConstants.Type.KEYBOARD, InputConstants.KEY_H, category));
+        Registry.register(BuiltInClientRegistries.BLOCK_ENTITY_RENDERER, NEIRecipePanels.id("recipe_panel"),
+                RecipePanelBlockEntityRenderer.provider());
         //#endif
 
-        ClientTickEvents.END_CLIENT_TICK.register(mc -> NEIRecipePanels.onClientTick());
-        ClientLifecycleEvents.CLIENT_STARTED.register(mc ->
-                NEIRecipePanels.onClientStarted(FabricLoader.getInstance().isModLoaded("notenoughitems")));
+        //#if >=1.21.1
+        ClientPlayNetworking.registerGlobalReceiver(Packets.SyncConfig.TYPE,
+                (payload, ctx) -> PanelClient.onSyncConfig(payload));
+        //#else
+        ClientPlayNetworking.registerGlobalReceiver(Packets.SYNC_CONFIG, (client, handler, buf, sender) -> {
+            Packets.SyncConfig packet = Packets.SyncConfig.read(buf);
+            client.execute(() -> PanelClient.onSyncConfig(packet));
+        });
+        //#endif
+
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> PanelClient.onDisconnect());
+
+        PanelClient.init(
+                FabricLoader.getInstance().isModLoaded("notenoughitems"),
+                packet -> {
+                    //#if >=1.21.1
+                    if (packet instanceof CustomPacketPayload payload && ClientPlayNetworking.canSend(payload.type())) {
+                        ClientPlayNetworking.send(payload);
+                    }
+                    //#else
+                    if (packet instanceof Packets.MakePanel p && ClientPlayNetworking.canSend(Packets.MAKE_PANEL)) {
+                        FriendlyByteBuf buf = PacketByteBufs.create();
+                        p.write(buf);
+                        ClientPlayNetworking.send(Packets.MAKE_PANEL, buf);
+                    } else if (packet instanceof Packets.ConfigurePanel p && ClientPlayNetworking.canSend(Packets.CONFIGURE_PANEL)) {
+                        FriendlyByteBuf buf = PacketByteBufs.create();
+                        p.write(buf);
+                        ClientPlayNetworking.send(Packets.CONFIGURE_PANEL, buf);
+                    }
+                    //#endif
+                });
     }
 }

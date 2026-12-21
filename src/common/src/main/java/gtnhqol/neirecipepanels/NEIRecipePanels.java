@@ -1,46 +1,76 @@
 package gtnhqol.neirecipepanels;
 
-import com.mojang.logging.LogUtils;
-import net.minecraft.client.KeyMapping;
-import org.slf4j.Logger;
+import java.nio.file.Path;
+import java.util.function.BiConsumer;
 
-/**
- * The shared part of the mod: plain Minecraft code, compiled into every loader's jar. The loader modules
- * (fabric/, neoforge/, and forge/ for 1.20.1) create the key, register it, and call the two hooks below.
- *
- * Replace this placeholder with the real feature. Keep loader calls out of common/: when the shared code needs
- * something from the loader, add a small hook here and fill it in from each loader module.
- */
+import gtnhqol.neirecipepanels.block.RecipePanelBlock;
+import gtnhqol.neirecipepanels.block.RecipePanelBlockEntity;
+import gtnhqol.neirecipepanels.item.RecipeBlueprintItem;
+import gtnhqol.neirecipepanels.item.RecipePanelItem;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+//#if >=26.1.2
+import net.minecraft.resources.Identifier;
+//#else
+import net.minecraft.resources.ResourceLocation;
+//#endif
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** Shared mod constants, registry handles, and sided hooks for NEI Recipe Panels. */
 public final class NEIRecipePanels {
 
     public static final String MODID = "neirecipepanels";
-    public static final Logger LOGGER = LogUtils.getLogger();
+    public static final String NAME = "NEI Recipe Panels";
+    public static final Logger LOG = LoggerFactory.getLogger(MODID);
 
-    /** The translation key of the example key (see assets/neirecipepanels/lang/en_us.json). */
-    public static final String KEY_HELLO = "key." + MODID + ".hello";
-    //#if <=1.21.1
-    /** The controls screen section: a translation key before 26.1, a KeyMapping.Category made by the loader after. */
-    public static final String CATEGORY = "key.categories." + MODID;
+    public static Path configDir;
+
+    public static RecipePanelBlock recipePanelBlock;
+    public static BlockEntityType<RecipePanelBlockEntity> recipePanelBlockEntity;
+    public static RecipeBlueprintItem recipeBlueprintItem;
+    public static RecipePanelItem recipePanelItem;
+
+    /** Server -> player packet sender, wired by the active loader entrypoint. */
+    public static BiConsumer<ServerPlayer, Object> toPlayer = (player, packet) -> {};
+
+    /** Client hooks; remains the no-op implementation on dedicated servers. */
+    public static ClientHooks client = new ClientHooks() {};
+
+    private NEIRecipePanels() {}
+
+    //#if >=26.1.2
+    public static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(MODID, path);
+    }
+    //#elif >=1.21.1
+    public static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(MODID, path);
+    }
+    //#else
+    public static ResourceLocation id(String path) {
+        return new ResourceLocation(MODID, path);
+    }
     //#endif
 
-    /** Set by the loader module before key registration. */
-    public static KeyMapping hello;
+    public interface ClientHooks {
 
-    private NEIRecipePanels() {
-    }
+        default void openPanelRecipe(CompoundTag snapshot, boolean usage) {}
 
-    /** Called once when the client has started. {@code neiLoaded}: whether NEI Rewrite (mod id notenoughitems) is installed. */
-    public static void onClientStarted(boolean neiLoaded) {
-        // NeiCompat is only touched when NEI is there, so its classes are never loaded without it
-        String nei = neiLoaded ? NeiCompat.describe() : "NEI Rewrite not installed";
-        LOGGER.info("{} started ({})", MODID, nei);
-    }
+        default void openPanelConfig(BlockPos pos) {}
 
-    /** Called at the end of every client tick. */
-    public static void onClientTick() {
-        if (hello == null) return;
-        while (hello.consumeClick()) {
-            LOGGER.info("{}: hello key pressed", MODID);
+        default void sendMakePanel(CompoundTag snapshot) {}
+
+        default void sendConfigurePanel(BlockPos pos, String name, boolean transparent) {}
+
+        default boolean isMissing(String recipeId) {
+            return false;
+        }
+
+        default boolean isNeiLoaded() {
+            return false;
         }
     }
 }

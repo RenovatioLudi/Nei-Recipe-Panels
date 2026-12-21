@@ -1,40 +1,85 @@
 package gtnhqol.neirecipepanels.forge;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import gtnhqol.neirecipepanels.NEIRecipePanels;
-import net.minecraft.client.KeyMapping;
+import gtnhqol.neirecipepanels.block.RecipePanelBlock;
+import gtnhqol.neirecipepanels.block.RecipePanelBlockEntity;
+import gtnhqol.neirecipepanels.config.PanelConfig;
+import gtnhqol.neirecipepanels.item.RecipeBlueprintItem;
+import gtnhqol.neirecipepanels.item.RecipePanelItem;
+import gtnhqol.neirecipepanels.network.PanelServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
-import net.minecraftforge.client.settings.KeyConflictContext;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.fml.loading.FMLPaths;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegisterEvent;
 
-/** The Forge 1.20.1 entry point. Client-only: on a dedicated server it does nothing. */
+/** Forge 1.20.1 entry point on both sides. */
 @Mod(NEIRecipePanels.MODID)
 public final class ForgeEntry {
 
     public ForgeEntry() {
-        if (FMLEnvironment.dist != Dist.CLIENT) return;
-        Client.init(FMLJavaModLoadingContext.get().getModEventBus());
+        NEIRecipePanels.configDir = FMLPaths.CONFIGDIR.get();
+        PanelConfig.load(NEIRecipePanels.configDir);
+
+        IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
+        modBus.addListener(ForgeEntry::registerObjects);
+        modBus.addListener(ForgeEntry::buildCreativeTabs);
+
+        ForgeNet.register();
+
+        MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) -> {
+            if (event.getEntity() instanceof ServerPlayer player) {
+                PanelServer.onPlayerJoin(player);
+            }
+        });
+
+        if (FMLEnvironment.dist == Dist.CLIENT) {
+            ForgeClient.init(modBus);
+        }
     }
 
-    /** Kept in its own class so a server never loads the client classes it names. */
-    private static final class Client {
-        static void init(IEventBus modBus) {
-            NEIRecipePanels.hello = new KeyMapping(NEIRecipePanels.KEY_HELLO, KeyConflictContext.IN_GAME,
-                    InputConstants.Type.KEYSYM, InputConstants.KEY_H, NEIRecipePanels.CATEGORY);
-            modBus.addListener((RegisterKeyMappingsEvent e) -> e.register(NEIRecipePanels.hello));
-            modBus.addListener((FMLClientSetupEvent e) -> e.enqueueWork(() ->
-                    NEIRecipePanels.onClientStarted(ModList.get().isLoaded("notenoughitems"))));
-            MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent e) -> {
-                if (e.phase == TickEvent.Phase.END) NEIRecipePanels.onClientTick();
-            });
+    private static void registerObjects(RegisterEvent event) {
+        event.register(ForgeRegistries.Keys.BLOCKS, helper -> {
+            BlockBehaviour.Properties props = BlockBehaviour.Properties.of()
+                    .strength(0.3f)
+                    .sound(SoundType.WOOD)
+                    .noOcclusion()
+                    .noCollission();
+            NEIRecipePanels.recipePanelBlock = new RecipePanelBlock(props);
+            helper.register(NEIRecipePanels.id("recipe_panel"), NEIRecipePanels.recipePanelBlock);
+        });
+
+        event.register(ForgeRegistries.Keys.BLOCK_ENTITY_TYPES, helper -> {
+            NEIRecipePanels.recipePanelBlockEntity = BlockEntityType.Builder.of(
+                    RecipePanelBlockEntity::new, NEIRecipePanels.recipePanelBlock).build(null);
+            helper.register(NEIRecipePanels.id("recipe_panel"), NEIRecipePanels.recipePanelBlockEntity);
+        });
+
+        event.register(ForgeRegistries.Keys.ITEMS, helper -> {
+            NEIRecipePanels.recipeBlueprintItem = new RecipeBlueprintItem(new Item.Properties().stacksTo(64));
+            helper.register(NEIRecipePanels.id("recipe_blueprint"), NEIRecipePanels.recipeBlueprintItem);
+
+            NEIRecipePanels.recipePanelItem = new RecipePanelItem(new Item.Properties().stacksTo(16));
+            helper.register(NEIRecipePanels.id("recipe_panel"), NEIRecipePanels.recipePanelItem);
+        });
+    }
+
+    private static void buildCreativeTabs(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
+            event.accept(NEIRecipePanels.recipeBlueprintItem);
+            event.accept(NEIRecipePanels.recipePanelItem);
         }
     }
 }

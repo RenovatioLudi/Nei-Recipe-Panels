@@ -1,5 +1,48 @@
 {
-  "key.categories.neirecipepanels": "NEI Recipe Panels",
-  "key.category.neirecipepanels.main": "NEI Recipe Panels",
-  "key.neirecipepanels.hello": "Say hello"
+  "item.neirecipepanels.recipe_blueprint": "Recipe Blueprint",
+  "item.neirecipepanels.recipe_panel": "Recipe Panel",
+  "block.neirecipepanels.recipe_panel": "Recipe Panel",
+
+  "tooltip.neirecipepanels.blueprint.1": "Open a recipe in NEI",
+  "tooltip.neirecipepanels.blueprint.2": "and click the Panel button to imprint it.",
+  "tooltip.neirecipepanels.panel.blank": "Blank. Use a Recipe Blueprint on an NEI recipe screen to make imprinted panels.",
+  "tooltip.neirecipepanels.panel.recipe": "Recipe: %s",
+  "tooltip.neirecipepanels.panel.hang": "Right-click a wall to hang it.",
+
+  "neirecipepanels.button.imprint": "Imprint a recipe panel",
+  "neirecipepanels.button.needBlueprint": "Needs a Recipe Blueprint",
+  "neirecipepanels.button.unsupported": "This recipe cannot be imprinted",
+
+  "neirecipepanels.recipe.ready": "Recipe available",
+  "neirecipepanels.recipe.choices_adjusted": "Some saved choices are unavailable; showing current alternatives.",
+  "neirecipepanels.recipe.missing": "Recipe no longer available. Re-imprint this panel.",
+  "neirecipepanels.recipe.ambiguous": "Multiple recipes match. Re-imprint this panel.",
+  "neirecipepanels.recipe.invalid": "Unsupported or invalid saved recipe data.",
+  "neirecipepanels.recipe.unsupported": "This recipe handler cannot be displayed.",
+  "neirecipepanels.recipe.loading": "Waiting for NEI to finish loading recipes.",
+  "neirecipepanels.render.unavailable": "Framebuffer rendering unavailable",
+  "neirecipepanels.render.failed": "Recipe rendering failed",
+  "neirecipepanels.render.loading": "Loading recipe",
+  "neirecipepanels.render.capacity": "Panel rendering capacity reached",
+
+  "neirecipepanels.chat.badSnapshot": "That recipe exceeds this server's panel data limits or contains invalid data.",
+  "neirecipepanels.chat.needBlueprint": "You need a Recipe Blueprint to do that.",
+  "neirecipepanels.chat.notAllowed": "You are not allowed to imprint recipe panels here.",
+
+  "neirecipepanels.config.title": "Recipe Panel",
+  "neirecipepanels.config.name": "Name",
+  "neirecipepanels.config.background.shown": "Background: Shown",
+  "neirecipepanels.config.background.hidden": "Background: Hidden",
+
+  "neirecipepanels.cfg.recipe": "Recipe",
+  "neirecipepanels.cfg.recipe.registerblueprintrecipe": "Register Blueprint Recipe",
+  "neirecipepanels.cfg.server": "Server",
+  "neirecipepanels.cfg.server.panelmode": "Who May Imprint",
+  "neirecipepanels.cfg.server.consumeincreative": "Consume Blueprint in Creative",
+  "neirecipepanels.cfg.server.maxingredients": "Max Recipe Slots",
+  "neirecipepanels.cfg.server.maxsnapshotbytes": "Max Recipe Data (bytes)",
+  "neirecipepanels.cfg.client": "Client",
+  "neirecipepanels.cfg.client.texturebudgetmb": "Texture Budget (MB)",
+  "neirecipepanels.cfg.client.supersample": "Panel Resolution Multiplier",
+  "neirecipepanels.cfg.client.buttonrequiresblueprint": "Hide Button When Unable to Imprint"
 }

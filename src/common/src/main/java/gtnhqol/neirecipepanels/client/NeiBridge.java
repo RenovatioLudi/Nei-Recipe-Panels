@@ -1,0 +1,159 @@
+package gtnhqol.neirecipepanels.client;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import codechicken.nei.api.API;
+import codechicken.nei.api.RecipeButton;
+import codechicken.nei.api.RecipeId;
+import codechicken.nei.api.RecipeInfo;
+import gtnhqol.neirecipepanels.NEIRecipePanels;
+import gtnhqol.neirecipepanels.config.PanelConfig;
+import gtnhqol.neirecipepanels.recipe.RecipeSnapshot;
+import net.minecraft.client.Minecraft;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * The ONLY class that references {@code codechicken.nei.api.*}. Loaded exclusively through {@code NeiCompat} after
+ * verifying that {@code notenoughitems} is present on the client.
+ */
+public final class NeiBridge {
+
+    private static boolean registered;
+
+    private NeiBridge() {}
+
+    public static void init() {
+        if (registered) return;
+        registered = true;
+
+        API.addRecipeButton(new RecipeButton() {
+            @Override
+            public boolean shows(RecipeInfo recipe) {
+                if (recipe == null || recipe.id() == null) return false;
+                Player player = Minecraft.getInstance().player;
+                return PanelClient.canImprint(player) || !PanelConfig.Client.buttonRequiresBlueprint;
+            }
+
+            @Override
+            public ItemStack icon(RecipeInfo recipe) {
+                return new ItemStack(NEIRecipePanels.recipeBlueprintItem);
+            }
+
+            @Override
+            public List<Component> tooltip(RecipeInfo recipe) {
+                if (recipe == null || recipe.outputs().isEmpty()) {
+                    return List.of(Component.translatable("neirecipepanels.button.unsupported"));
+                }
+                Player player = Minecraft.getInstance().player;
+                if (PanelClient.canImprint(player)) {
+                    return List.of(Component.translatable("neirecipepanels.button.imprint"));
+                }
+                return List.of(Component.translatable("neirecipepanels.button.needBlueprint"));
+            }
+
+            @Override
+            public void onClick(RecipeInfo recipe, int mouseButton) {
+                if (mouseButton != 0) return;
+                Player player = Minecraft.getInstance().player;
+                if (!PanelClient.canImprint(player)) {
+                    PanelClient.chat("neirecipepanels.chat.needBlueprint");
+                    return;
+                }
+                imprintRecipe(recipe);
+            }
+        });
+    }
+
+    /** Captures the currently displayed ingredient alternatives and sends an imprint request to the server. */
+    public static boolean imprintRecipe(RecipeInfo recipe) {
+        RecipeSnapshot snapshot = capture(recipe);
+        if (snapshot == null) {
+            PanelClient.chat("neirecipepanels.recipe.unsupported");
+            return false;
+        }
+        NEIRecipePanels.client.sendMakePanel(snapshot.toTag());
+        return true;
+    }
+
+    /** Captures a {@link RecipeSnapshot} from NEI's read-only {@link RecipeInfo}. */
+    public static RecipeSnapshot capture(RecipeInfo recipe) {
+        if (recipe == null || recipe.id() == null || recipe.outputs().isEmpty()) return null;
+        long sec = System.currentTimeMillis() / 1000L;
+
+        List<RecipeSnapshot.SlotEntry> inputs = new ArrayList<>();
+        List<List<ItemStack>> rawInputs = recipe.inputs();
+        List<RecipeInfo.Fact> inFacts = recipe.inputFacts();
+        for (int i = 0; i < rawInputs.size(); i++) {
+            List<ItemStack> options = rawInputs.get(i);
+            if (options == null || options.isEmpty()) continue;
+            int chosenIdx = (int) (sec % options.size());
+            ItemStack chosen = options.get(chosenIdx);
+            if (chosen == null || chosen.isEmpty()) continue;
+            boolean consumed = i < inFacts.size() ? inFacts.get(i).consumed() : true;
+            RecipeSnapshot.SlotEntry entry = RecipeSnapshot.fromStack(chosen, consumed, 1.0f, chosenIdx);
+            if (entry != null) inputs.add(entry);
+        }
+
+        List<RecipeSnapshot.SlotEntry> outputs = new ArrayList<>();
+        List<ItemStack> rawOutputs = recipe.outputs();
+        List<RecipeInfo.Fact> outFacts = recipe.outputFacts();
+        for (int i = 0; i < rawOutputs.size(); i++) {
+            ItemStack out = rawOutputs.get(i);
+            if (out == null || out.isEmpty()) continue;
+            float chance = i < outFacts.size() ? outFacts.get(i).chance() : 1.0f;
+            RecipeSnapshot.SlotEntry entry = RecipeSnapshot.fromStack(out, true, chance, 0);
+            if (entry != null) outputs.add(entry);
+        }
+        if (outputs.isEmpty()) return null;
+
+        List<RecipeSnapshot.SlotEntry> catalysts = new ArrayList<>();
+        for (ItemStack cat : recipe.catalysts()) {
+            RecipeSnapshot.SlotEntry entry = RecipeSnapshot.fromStack(cat, true, 1.0f, 0);
+            if (entry != null) catalysts.add(entry);
+            if (catalysts.size() >= 4) break;
+        }
+
+        String title = recipe.type() == null || recipe.type().isBlank() ? "Recipe" : recipe.type();
+        return RecipeSnapshot.create(recipe.id().asString(), title, inputs, outputs, catalysts);
+    }
+
+    /** Reopens a panel's imprinted recipe (or result usages when {@code usage} is true) in NEI. */
+    public static boolean openPanelRecipe(CompoundTag rawSnapshot, boolean usage) {
+        RecipeSnapshot snapshot = RecipeSnapshot.read(rawSnapshot);
+        if (snapshot == null) {
+            PanelClient.chat("neirecipepanels.recipe.invalid");
+            return false;
+        }
+        if (usage) {
+            ItemStack result = snapshot.firstOutputStack();
+            if (!result.isEmpty()) {
+                return API.openUsages(result);
+            }
+        }
+        RecipeId id = RecipeId.parse(snapshot.recipeId());
+        if (id == null) {
+            PanelClient.chat("neirecipepanels.recipe.invalid");
+            return false;
+        }
+        boolean opened = API.openRecipe(id);
+        if (opened) {
+            PanelClient.clearMissing(snapshot.recipeId());
+            return true;
+        }
+        PanelClient.markMissing(snapshot.recipeId());
+        PanelClient.chat("neirecipepanels.recipe.missing");
+        return false;
+    }
+
+    public static boolean openRecipesFor(ItemStack stack) {
+        return API.openRecipes(stack);
+    }
+
+    public static List<RecipeInfo> visibleRecipes() {
+        return API.getVisibleRecipes();
+    }
+}
