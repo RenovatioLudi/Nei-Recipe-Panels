@@ -12,9 +12,9 @@ A client-and-server quality of life mod ported from [GTNewHorizons/Nei-Recipe-Pa
 `config/neirecipepanels.properties`: `recipe.registerBlueprintRecipe`, `server.panelMode` (`DISABLED`, `CREATIVE_ONLY`, `OP_ONLY`, `EVERYONE`), `server.consumeInCreative`, `server.maxIngredients`, `server.maxSnapshotBytes`, `client.textureBudgetMB`, `client.supersample`, `client.buttonRequiresBlueprint`. Defaults match GTNH. The two texture options are kept for parity and do nothing.
 
 ## Known differences from GTNH
-The main one: GTNH draws NEI's own recipe layout onto the panel, and NEI Rewrite has no call for that, so this port draws its own slots, arrow and counts.
+The main one is that GTNH draws NEI's own recipe layout onto the panel, and NEI Rewrite has no call for that, so this port draws its own slots, arrow and counts.
 
 ## Building
 `tools/build.sh all` builds every version into `dist/dev/`.
 
-License: LGPL-3.0-or-later.
+License: MIT.
