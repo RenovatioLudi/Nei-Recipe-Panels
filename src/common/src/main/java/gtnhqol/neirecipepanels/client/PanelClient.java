@@ -91,7 +91,13 @@ public final class PanelClient {
                 packet.consumeInCreative());
     }
 
+    /** Client tick: draws queued panel pictures (1.20.1 and 1.21.1). */
+    public static void onClientTick() {
+        if (NeiCompat.isLoaded()) PanelTextures.tick();
+    }
+
     public static void onDisconnect() {
+        if (NeiCompat.isLoaded()) PanelTextures.clear();
         MISSING_RECIPES.clear();
         if (NeiCompat.isLoaded()) NeiCompat.clearDrawings();
         PanelConfig.Synced.reset();

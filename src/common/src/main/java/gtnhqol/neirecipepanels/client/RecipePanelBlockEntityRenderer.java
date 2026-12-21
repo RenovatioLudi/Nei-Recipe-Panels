@@ -329,6 +329,17 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         poseStack.pushPose();
         beginFace(poseStack, face);
 
+        // NEI's own drawing of the recipe, drawn once into a texture (see PanelTextures)
+        if (!showStatus && NEIRecipePanels.client.isNeiLoaded()) {
+            ResourceLocation drawn = PanelTextures.get(snapshot, settings);
+            if (drawn != null) {
+                VertexConsumer quad = buffers.getBuffer(RenderType.entityTranslucent(drawn));
+                emitFullTexture(poseStack.last(), quad, half, 0.0f);
+                poseStack.popPose();
+                return;
+            }
+        }
+
         // 1. Backdrop, slots, and crafting arrow
         VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutout(PANEL_BG));
         PoseStack.Pose pose = poseStack.last();
@@ -465,6 +476,14 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         //#endif
             case SOUTH -> {}
         }
+    }
+
+    /** One quad with the whole panel texture; the texture's first row is its top, so v runs 1 to 0 downwards. */
+    private static void emitFullTexture(PoseStack.Pose pose, VertexConsumer consumer, float half, float z) {
+        vertex(pose, consumer, -half, -half, z, 0f, 0f);
+        vertex(pose, consumer, half, -half, z, 1f, 0f);
+        vertex(pose, consumer, half, half, z, 1f, 1f);
+        vertex(pose, consumer, -half, half, z, 0f, 1f);
     }
 
     private static void emitNineSlice(PoseStack.Pose pose, VertexConsumer consumer,

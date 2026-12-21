@@ -43,6 +43,7 @@ public final class FabricClient implements ClientModInitializer {
         });
         //#endif
 
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> PanelClient.onClientTick());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> PanelClient.onDisconnect());
 
         PanelClient.init(

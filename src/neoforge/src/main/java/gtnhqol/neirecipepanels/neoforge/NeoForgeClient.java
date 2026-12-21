@@ -31,6 +31,7 @@ public final class NeoForgeClient {
     public NeoForgeClient(IEventBus modBus) {
         modBus.addListener(NeoForgeClient::onClientSetup);
         modBus.addListener(NeoForgeClient::registerRenderers);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientTickEvent.Post event) -> PanelClient.onClientTick());
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> PanelClient.onDisconnect());
     }
 

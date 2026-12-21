@@ -1,0 +1,257 @@
+package gtnhqol.neirecipepanels.client;
+
+//#if <=1.21.1
+import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import codechicken.nei.api.RecipeDrawing;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.VertexSorting;
+import gtnhqol.neirecipepanels.NEIRecipePanels;
+import gtnhqol.neirecipepanels.config.PanelConfig;
+import gtnhqol.neirecipepanels.config.PanelSettings;
+import gtnhqol.neirecipepanels.recipe.RecipeSnapshot;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import com.mojang.blaze3d.platform.Lighting;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
+import org.joml.Matrix4f;
+
+/**
+ * Draws a saved recipe once with NEI's RecipeDrawing into an offscreen texture and hands that texture to the wall
+ * panel renderer (1.20.1 and 1.21.1). GTNH does the same with a framebuffer (PanelFboManager).
+ * <p>
+ * Each panel is drawn from the client tick, never inside the world render, so the framebuffer switch cannot disturb the
+ * frame. The picture is static: NEI draws its arrows empty (animationTime 0), as GTNH freezes progress bars.
+ * This class names NEI classes: call it only after checking that NEI is loaded.
+ */
+public final class PanelTextures {
+
+    private static final int MAX_PANELS = 128;          // GTNH PanelFboManager.MAX_PANELS
+    private static final int MAX_SIDE = 512;            // GTNH panel MAX_SIDE
+    private static final int TITLE_HEIGHT = 14;         // GTNH TITLE_HEIGHT
+    private static final int MIN_BODY_WIDTH = 166;
+    private static final long EVICT_AFTER_NS = 10_000_000_000L;
+    private static final int TEXT_OPAQUE = 0xFF404040;  // stand-in for NEI's ColorUtils.textGray
+    private static final int TEXT_TRANSPARENT = 0xFFFFFFFF;
+    private static final ResourceLocation BG = NEIRecipePanels.id("textures/gui/panel_bg.png");
+    private static final int BG_SRC_W = 176, BG_SRC_H = 166, BG_BORDER = 5, BG_TEX = 256;
+
+    private static final Map<String, Entry> ENTRIES = new LinkedHashMap<>(16, 0.75f, true);
+    private static final ArrayDeque<String> QUEUE = new ArrayDeque<>();
+    private static int counter;
+
+    private PanelTextures() {}
+
+    private static final class Entry {
+        final String key;
+        final RecipeSnapshot snapshot;
+        final PanelSettings settings;
+        TextureTarget target;
+        PanelTexture texture;
+        ResourceLocation location;
+        String renderedStatus;
+        boolean failed;
+        long lastUsed = System.nanoTime();
+
+        Entry(String key, RecipeSnapshot snapshot, PanelSettings settings) {
+            this.key = key;
+            this.snapshot = snapshot;
+            this.settings = settings;
+        }
+    }
+
+    /** A texture that borrows the framebuffer's colour attachment. */
+    private static final class PanelTexture extends AbstractTexture {
+        private final RenderTarget target;
+
+        PanelTexture(RenderTarget target) {
+            this.target = target;
+        }
+
+        @Override
+        public int getId() {
+            return target.getColorTextureId();
+        }
+
+        @Override
+        public void load(ResourceManager manager) throws IOException {}
+
+        @Override
+        public void releaseId() {}
+    }
+
+    /** The finished texture for this panel, or null while it is not drawn yet (it is queued). */
+    public static ResourceLocation get(RecipeSnapshot snapshot, PanelSettings settings) {
+        String key = snapshot.recipeId() + "#" + java.util.Arrays.toString(snapshot.selection()) + "#" + settings.customName
+                + "#" + settings.transparent + "#" + PanelConfig.Client.supersample;
+        Entry e = ENTRIES.get(key);
+        if (e == null) {
+            if (ENTRIES.size() >= MAX_PANELS) evictOldest();
+            e = new Entry(key, snapshot, settings);
+            ENTRIES.put(key, e);
+            QUEUE.add(key);
+            return null;
+        }
+        e.lastUsed = System.nanoTime();
+        return e.failed ? null : e.location;
+    }
+
+    /** Called every client tick: draws at most one queued panel and redraws one whose NEI status changed. */
+    public static void tick() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        long now = System.nanoTime();
+        for (Iterator<Entry> it = ENTRIES.values().iterator(); it.hasNext();) {
+            Entry e = it.next();
+            if (now - e.lastUsed > EVICT_AFTER_NS) {
+                release(e);
+                it.remove();
+            }
+        }
+        String key = QUEUE.poll();
+        if (key == null) {
+            // A drawing's status can change after a recipe reload: draw again when it did.
+            for (Entry e : ENTRIES.values()) {
+                if (e.location != null && !e.failed) {
+                    RecipeDrawing d = NeiBridge.drawing(e.snapshot);
+                    if (d != null && !d.status().name().equals(e.renderedStatus)) {
+                        key = e.key;
+                        break;
+                    }
+                }
+            }
+        }
+        Entry e = key == null ? null : ENTRIES.get(key);
+        if (e == null) return;
+        try {
+            render(mc, e);
+        } catch (RuntimeException | LinkageError ex) {
+            NEIRecipePanels.LOG.warn("Could not draw recipe panel {}", e.snapshot.recipeId(), ex);
+            e.failed = true;
+        }
+    }
+
+    public static void clear() {
+        for (Entry e : ENTRIES.values()) release(e);
+        ENTRIES.clear();
+        QUEUE.clear();
+    }
+
+    private static void evictOldest() {
+        Iterator<Entry> it = ENTRIES.values().iterator();
+        if (it.hasNext()) {
+            release(it.next());
+            it.remove();
+        }
+    }
+
+    private static void release(Entry e) {
+        Minecraft mc = Minecraft.getInstance();
+        if (e.location != null) mc.getTextureManager().release(e.location);
+        if (e.target != null) e.target.destroyBuffers();
+        e.target = null;
+        e.location = null;
+    }
+
+    private static void render(Minecraft mc, Entry e) {
+        RecipeDrawing drawing = NeiBridge.drawing(e.snapshot);
+        if (drawing == null) {
+            e.failed = true;
+            return;
+        }
+        RecipeDrawing.Status status = drawing.status();
+        e.renderedStatus = status.name();
+        if (status == RecipeDrawing.Status.MISSING || status == RecipeDrawing.Status.LOADING) {
+            // The renderer shows its status text; keep any old picture out of the way.
+            release(e);
+            e.renderedStatus = status.name();
+            return;
+        }
+
+        int bodyW = Math.max(MIN_BODY_WIDTH, drawing.width());
+        int bodyH = drawing.height();
+        int side = Math.max(176, Math.max(bodyW + 24, bodyH + TITLE_HEIGHT + 24));
+        if (side > MAX_SIDE) {
+            e.failed = true;
+            return;
+        }
+        int ox = (side - bodyW) / 2;
+        int oy = TITLE_HEIGHT + (side - TITLE_HEIGHT - bodyH) / 2;
+        int px = side * PanelConfig.Client.supersample;
+
+        if (e.target == null) {
+            e.target = new TextureTarget(px, px, true, Minecraft.ON_OSX);
+            e.target.setFilterMode(org.lwjgl.opengl.GL11.GL_LINEAR);
+            e.texture = new PanelTexture(e.target);
+            e.location = NEIRecipePanels.id("dynamic/panel_" + (counter++));
+            mc.getTextureManager().register(e.location, e.texture);
+        }
+        RenderTarget target = e.target;
+        target.setClearColor(0f, 0f, 0f, 0f);
+        target.clear(Minecraft.ON_OSX);
+        target.bindWrite(true);
+
+        RenderSystem.backupProjectionMatrix();
+        RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(0f, side, side, 0f, 1000f, 21000f),
+                VertexSorting.ORTHOGRAPHIC_Z);
+        PanelModelView.push();
+        RenderSystem.applyModelViewMatrix();
+        try {
+            Lighting.setupFor3DItems();
+            GuiGraphics g = new GuiGraphics(mc, mc.renderBuffers().bufferSource());
+            Font font = mc.font;
+            if (!e.settings.transparent) drawBackdrop(g, side);
+            String title = e.settings.customName.isEmpty() ? drawing.title() : e.settings.customName;
+            if (title != null && !title.isEmpty()) {
+                String trimmed = font.plainSubstrByWidth(title, side - 16);
+                g.drawString(font, trimmed, (side - font.width(trimmed)) / 2, 5,
+                        e.settings.transparent ? TEXT_TRANSPARENT : TEXT_OPAQUE, false);
+            }
+            drawing.draw(g, ox, oy, 0);
+            g.flush();
+        } finally {
+            PanelModelView.pop();
+            RenderSystem.applyModelViewMatrix();
+            RenderSystem.restoreProjectionMatrix();
+            target.unbindWrite();
+            mc.getMainRenderTarget().bindWrite(true);
+        }
+    }
+
+    /** NEI's recipe backdrop as a 9-slice, GTNH PanelBackdrop: 5 px border of a 176x166 source. */
+    private static void drawBackdrop(GuiGraphics g, int side) {
+        int b = Math.min(BG_BORDER, side / 2);
+        int[] dx = { 0, b, side - b, side };
+        int[] sx = { 0, BG_BORDER, BG_SRC_W - BG_BORDER, BG_SRC_W };
+        int[] sy = { 0, BG_BORDER, BG_SRC_H - BG_BORDER, BG_SRC_H };
+        for (int ix = 0; ix < 3; ix++) {
+            for (int iy = 0; iy < 3; iy++) {
+                g.blit(BG, dx[ix], dx[iy], dx[ix + 1] - dx[ix], dx[iy + 1] - dx[iy],
+                        sx[ix], sy[iy], sx[ix + 1] - sx[ix], sy[iy + 1] - sy[iy], BG_TEX, BG_TEX);
+            }
+        }
+    }
+//#else
+public final class PanelTextures {
+    private PanelTextures() {}
+
+    /** 26.x: not drawn through NEI yet, the renderer keeps its own layout. */
+    public static net.minecraft.resources.Identifier get(gtnhqol.neirecipepanels.recipe.RecipeSnapshot snapshot,
+            gtnhqol.neirecipepanels.config.PanelSettings settings) {
+        return null;
+    }
+
+    public static void tick() {}
+
+    public static void clear() {}
+//#endif
+}

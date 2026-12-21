@@ -24,6 +24,9 @@ final class ForgeClient {
         modBus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerBlockEntityRenderer(NEIRecipePanels.recipePanelBlockEntity, RecipePanelBlockEntityRenderer::new));
 
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.TickEvent.ClientTickEvent event) -> {
+            if (event.phase == net.minecraftforge.event.TickEvent.Phase.END) PanelClient.onClientTick();
+        });
         MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> PanelClient.onDisconnect());
 
         MinecraftForge.EVENT_BUS.addListener((ScreenEvent.KeyPressed.Pre event) -> {
