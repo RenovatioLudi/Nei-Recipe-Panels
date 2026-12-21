@@ -240,7 +240,7 @@ public final class PanelTextures {
             }
         }
     }
-//#elif 26.2 26.3 26.4
+//#elif 26.1.2 26.2 26.3 26.4
 import java.lang.reflect.Field;
 import java.util.ArrayDeque;
 import java.util.Arrays;
@@ -289,7 +289,6 @@ public final class PanelTextures {
     private static int counter;
     private static GuiRenderState state;
     private static GuiRenderer renderer;
-    private static Field mainTargetField;
 
     private PanelTextures() {}
 
@@ -421,7 +420,7 @@ public final class PanelTextures {
 
         if (state == null) {
             state = new GuiRenderState();
-            renderer = new GuiRenderer(state, mc.gameRenderer.featureRenderDispatcher(), List.of());
+            renderer = PanelGpu.newRenderer(mc, state);
         }
         GuiGraphicsExtractor g = new GuiGraphicsExtractor(mc, state, side, side);
         Font font = mc.font;
@@ -434,25 +433,7 @@ public final class PanelTextures {
         }
         drawing.draw(g, ox, oy, 0);
 
-        if (mainTargetField == null) {
-            mainTargetField = GameRenderer.class.getDeclaredField("mainRenderTarget");
-            mainTargetField.setAccessible(true);
-        }
-        WindowRenderState window = mc.gameRenderer.gameRenderState().windowRenderState;
-        RenderTarget oldTarget = mc.gameRenderer.mainRenderTarget();
-        int w = window.width, h = window.height, scale = window.guiScale;
-        try {
-            mainTargetField.set(mc.gameRenderer, target);
-            window.width = px;
-            window.height = px;
-            window.guiScale = ss;
-            renderer.render();
-        } finally {
-            window.width = w;
-            window.height = h;
-            window.guiScale = scale;
-            mainTargetField.set(mc.gameRenderer, oldTarget);
-        }
+        PanelGpu.draw(mc, renderer, target, px, ss);
     }
 
     private static void drawBackdrop(GuiGraphicsExtractor g, int side) {
