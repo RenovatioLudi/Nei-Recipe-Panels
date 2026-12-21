@@ -134,9 +134,7 @@ public final class NeiBridge {
         }
         if (usage) {
             ItemStack result = snapshot.firstOutputStack();
-            if (!result.isEmpty()) {
-                return API.openUsages(result);
-            }
+            return !result.isEmpty() && API.openUsages(result);
         }
         RecipeId id = RecipeId.parse(snapshot.recipeId());
         if (id == null) {

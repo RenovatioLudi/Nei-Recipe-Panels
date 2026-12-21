@@ -209,7 +209,7 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         });
 
         // 2. Title & status text
-        int textColor = 0xFF000000 | (state.transparent ? TEXT_TRANSPARENT : TEXT_OPAQUE);
+        int textColor = 0xFF000000 | (state.transparent && !state.showStatus ? TEXT_TRANSPARENT : TEXT_OPAQUE);
         boolean shadow = false;
         if (!layout.title.isEmpty()) {
             String trimmed = font.plainSubstrByWidth(layout.title, side - 16);
@@ -332,7 +332,7 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         // 1. Backdrop, slots, and crafting arrow
         VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutout(PANEL_BG));
         PoseStack.Pose pose = poseStack.last();
-        if (!settings.transparent) {
+        if (!settings.transparent || showStatus) {
             emitNineSlice(pose, consumer, side, half, pxScale, 0.0f);
         }
         if (!showStatus) {
@@ -350,8 +350,8 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         }
 
         // 2. Title & status text
-        int textColor = settings.transparent ? TEXT_TRANSPARENT : TEXT_OPAQUE;
-        boolean shadow = settings.transparent;
+        int textColor = settings.transparent && !showStatus ? TEXT_TRANSPARENT : TEXT_OPAQUE;
+        boolean shadow = false;
         if (!layout.title.isEmpty()) {
             String trimmed = font.plainSubstrByWidth(layout.title, side - 16);
             float tx = (side - font.width(trimmed)) * 0.5f;
