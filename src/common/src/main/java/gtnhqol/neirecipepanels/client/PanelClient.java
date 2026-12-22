@@ -153,14 +153,41 @@ public final class PanelClient {
         return stack != null && !stack.isEmpty() && stack.is(NEIRecipePanels.recipeBlueprintItem);
     }
 
+    /** True when the press matches NEI's own binding of that name, or {@code fallback} when NEI registers none. */
+    //#if >=26.1.2
+    private static boolean isNeiKey(String name, int fallback, net.minecraft.client.input.KeyEvent key) {
+        for (net.minecraft.client.KeyMapping mapping : Minecraft.getInstance().options.keyMappings) {
+            if (mapping.getName().equals(name)) return mapping.matches(key);
+        }
+        return key.key() == fallback;
+    }
+    //#else
+    private static boolean isNeiKey(String name, int fallback, int keyCode, int scanCode) {
+        for (net.minecraft.client.KeyMapping mapping : Minecraft.getInstance().options.keyMappings) {
+            if (mapping.getName().equals(name)) return mapping.matches(keyCode, scanCode);
+        }
+        return keyCode == fallback;
+    }
+    //#endif
+
     /**
      * Press R or U over an imprinted Recipe Panel item in any container screen to open its encoded recipe or result uses.
      */
-    public static boolean handleContainerKey(AbstractContainerScreen<?> screen, Slot hoveredSlot, int keyCode) {
+    public static boolean handleContainerKey(AbstractContainerScreen<?> screen, Slot hoveredSlot,
+            //#if >=26.1.2
+            net.minecraft.client.input.KeyEvent key) {
+            //#else
+            int keyCode, int scanCode) {
+            //#endif
         if (hoveredSlot == null || !hoveredSlot.hasItem() || !NeiCompat.isLoaded()) return false;
         if (screen.getFocused() instanceof net.minecraft.client.gui.components.EditBox box && box.isFocused()) return false;
-        boolean recipe = keyCode == InputConstants.KEY_R;
-        boolean usage = keyCode == InputConstants.KEY_U;
+        //#if >=26.1.2
+        boolean recipe = isNeiKey("key.notenoughitems.recipe", InputConstants.KEY_R, key);
+        boolean usage = isNeiKey("key.notenoughitems.usage", InputConstants.KEY_U, key);
+        //#else
+        boolean recipe = isNeiKey("key.notenoughitems.recipe", InputConstants.KEY_R, keyCode, scanCode);
+        boolean usage = isNeiKey("key.notenoughitems.usage", InputConstants.KEY_U, keyCode, scanCode);
+        //#endif
         if (recipe == usage) return false;
 
         ItemStack stack = hoveredSlot.getItem();

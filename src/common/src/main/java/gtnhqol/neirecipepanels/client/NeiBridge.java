@@ -146,8 +146,10 @@ public final class NeiBridge {
             PanelClient.clearMissing(snapshot.recipeId());
             return true;
         }
-        PanelClient.markMissing(snapshot.recipeId());
-        PanelClient.chat("neirecipepanels.recipe.missing");
+        String status = statusKey(snapshot);
+        if (status == null || status.isEmpty()) status = "neirecipepanels.recipe.unsupported";
+        if (status.equals("neirecipepanels.recipe.missing")) PanelClient.markMissing(snapshot.recipeId());
+        PanelClient.chat(status);
         return false;
     }
 

@@ -31,7 +31,7 @@ final class ForgeClient {
 
         MinecraftForge.EVENT_BUS.addListener((ScreenEvent.KeyPressed.Pre event) -> {
             if (event.getScreen() instanceof AbstractContainerScreen<?> screen) {
-                if (PanelClient.handleContainerKey(screen, screen.getSlotUnderMouse(), event.getKeyCode())) {
+                if (PanelClient.handleContainerKey(screen, screen.getSlotUnderMouse(), event.getKeyCode(), event.getScanCode())) {
                     event.setCanceled(true);
                 }
             }

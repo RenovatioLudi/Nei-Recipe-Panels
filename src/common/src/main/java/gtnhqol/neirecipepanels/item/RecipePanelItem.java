@@ -160,6 +160,7 @@ public class RecipePanelItem extends Item {
         }
         RecipeSnapshot parsed = RecipeSnapshot.read(raw);
         if (parsed == null) {
+            out.accept(Component.translatable("tooltip.neirecipepanels.panel.hang").withStyle(ChatFormatting.DARK_GRAY));
             out.accept(Component.translatable("neirecipepanels.recipe.invalid").withStyle(ChatFormatting.GOLD));
             return;
         }
