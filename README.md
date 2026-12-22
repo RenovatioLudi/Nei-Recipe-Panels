@@ -12,13 +12,11 @@ A client-and-server quality of life mod ported from [GTNewHorizons/Nei-Recipe-Pa
 `config/neirecipepanels.properties`: `recipe.registerBlueprintRecipe`, `server.panelMode` (`DISABLED`, `CREATIVE_ONLY`, `OP_ONLY`, `EVERYONE`), `server.consumeInCreative`, `server.maxIngredients`, `server.maxSnapshotBytes`, `client.textureBudgetMB`, `client.supersample`, `client.buttonRequiresBlueprint`. Defaults match GTNH. `client.supersample` sets how sharp the panel picture is; `client.textureBudgetMB` is kept for parity and does nothing.
 
 ## Tested
-The in-game test script (imprinting, hanging panels on every face, the settings screen and breaking) has passed with NEI Rewrite on 1.20.1, 1.21.1, 26.1.2, 26.2, 26.3 and 26.4 (1.21.1 NeoForge and the latest changes still need a run). On 26.4 it needs a NEI Rewrite build that can open recipes there.
+The in-game test script (imprinting, hanging panels on every face, the settings screen, breaking, item animation) passes with NEI Rewrite on 1.20.1, 1.21.1, 26.1.2, 26.2, 26.3 and 26.4, on both loaders of each. 26.4 needs a NEI Rewrite build that can open recipes there.
 
 ## Known differences from GTNH
-- Panels are drawn with NEI Rewrite's recipe drawing, the same way GTNH draws NEI's layout. NEI Rewrite lays some recipes out a little differently. Without NEI Rewrite, a panel shows a simpler layout of slots, arrow and counts drawn by this mod.
-- Items on a panel do not animate yet.
+- Panels are drawn with NEI Rewrite's recipe drawing, the same way GTNH draws NEI's layout. NEI Rewrite lays some recipes out a little differently and draws no box behind them, so the slots and arrow do not sit exactly where GTNH puts them. Without NEI Rewrite, a panel shows a simpler layout of slots, arrow and counts drawn by this mod.
 - Holding Shift does not yet show the result icon on a panel item.
-- On 26.x the panel title looks rougher than in GTNH.
 
 ## Building
 `tools/build.sh all` builds every version into `dist/dev/`.
