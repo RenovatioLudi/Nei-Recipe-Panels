@@ -16,7 +16,6 @@ The in-game test script (imprinting with the Panel button, hanging panels on eve
 
 ## Known differences from GTNH
 - Panels are drawn with NEI Rewrite's recipe drawing, placed by GTNH's layout rule. NEI Rewrite puts the slots about 15 pixels left of where GTNH's NEI does and draws no box behind them, so on a panel the recipe sits left of centre until NEI Rewrite changes. Without NEI Rewrite, a panel shows a simpler layout of slots, arrow and counts drawn by this mod.
-- With nine or more animating panels within 3 blocks, the game dropped from 60 to 30 fps on 26.2 in testing. 1.21.1 did not.
 
 ## Building
 `tools/build.sh all` builds every version into `dist/dev/`.
