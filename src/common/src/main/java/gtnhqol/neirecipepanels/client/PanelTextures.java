@@ -228,19 +228,14 @@ public final class PanelTextures {
             return;
         }
 
-        // GTNH centres what the handler really draws (PanelFboManager.measureDrawnArea), not NEI's full recipe box.
+        // GTNH also measures what the handler paints outside its box (PanelFboManager.measureDrawnArea)
         if (e.area == null) e.area = measure(mc, drawing);
-        int[] area = e.area;
-        int bodyW = area[2] - area[0];
-        int bodyH = area[3] - area[1];
-        // The panel's size comes from NEI's box (GTNH's background fills all of it), the centring from what is drawn.
-        int side = Math.max(176, Math.max(Math.max(bodyW, drawing.width()) + 24, bodyH + TITLE_HEIGHT + 24));
+        int[] at = PanelLayout.around(drawing.width(), drawing.height(), e.area);
+        int side = at[0], ox = at[1], oy = at[2];
         if (side > MAX_SIDE) {
             e.failed = true;
             return;
         }
-        int ox = (side - bodyW) / 2 - area[0];
-        int oy = TITLE_HEIGHT + (side - TITLE_HEIGHT - bodyH) / 2 - area[1];
         int px = side * PanelConfig.Client.supersample;
 
         if (e.target == null) {
@@ -541,21 +536,17 @@ public final class PanelTextures {
             state = new GuiRenderState();
             renderer = PanelGpu.newRenderer(mc, state);
         }
-        // GTNH centres what the handler really draws (PanelFboManager.measureDrawnArea), not NEI's full recipe box.
+        // GTNH also measures what the handler paints outside its box (PanelFboManager.measureDrawnArea)
         if (e.area == null) {
             if (!e.measuring) measure(mc, e, drawing);
             return;
         }
-        int bodyW = e.area[2] - e.area[0];
-        int bodyH = e.area[3] - e.area[1];
-        // The panel's size comes from NEI's box (GTNH's background fills all of it), the centring from what is drawn.
-        int side = Math.max(176, Math.max(Math.max(bodyW, drawing.width()) + 24, bodyH + TITLE_HEIGHT + 24));
+        int[] at = PanelLayout.around(drawing.width(), drawing.height(), e.area);
+        int side = at[0], ox = at[1], oy = at[2];
         if (side > MAX_SIDE) {
             e.failed = true;
             return;
         }
-        int ox = (side - bodyW) / 2 - e.area[0];
-        int oy = TITLE_HEIGHT + (side - TITLE_HEIGHT - bodyH) / 2 - e.area[1];
         int ss = Math.max(1, PanelConfig.Client.supersample);
         int px = side * ss;
 

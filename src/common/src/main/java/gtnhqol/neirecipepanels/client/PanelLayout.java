@@ -161,4 +161,26 @@ public final class PanelLayout {
             return y + size * 0.5f;
         }
     }
+    /**
+     * GTNH PanelFboManager.layout for NEI's drawing: the body is the union of the recipe's own box and whatever it paints
+     * outside it, the panel is a square around that, and the body is centred under the title. {@code painted} is
+     * {minX, minY, maxX, maxY} from the drawing's corner. Returns {side, x, y} to draw the recipe at.
+     */
+    static int[] around(int width, int height, int[] painted) {
+        int minX = Math.min(0, painted[0]), minY = Math.min(0, painted[1]);
+        int maxX = Math.max(width, painted[2]), maxY = Math.max(height, painted[3]);
+        if (side(maxX - minX, maxY - minY) > 512) { // GTNH then keeps the box alone
+            minX = 0;
+            minY = 0;
+            maxX = width;
+            maxY = height;
+        }
+        int bodyW = maxX - minX, bodyH = maxY - minY, side = side(bodyW, bodyH);
+        return new int[] { side, (side - bodyW) / 2 - minX, 14 + (side - 14 - bodyH) / 2 - minY };
+    }
+
+    private static int side(int bodyWidth, int bodyHeight) {
+        return Math.max(176, Math.max(bodyWidth + 24, bodyHeight + 14 + 24));
+    }
+
 }
