@@ -171,6 +171,25 @@ public final class PanelClient {
         return hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(be.getBlockPos());
     }
 
+    /** Set by the smoke test, which cannot hold a real key down. */
+    public static boolean testShift;
+
+    /** The stack a GUI should draw for {@code stack}: GTNH shows an imprinted panel's result while Shift is held. */
+    public static ItemStack guiIcon(ItemStack stack) {
+        if (stack.isEmpty() || !stack.is(NEIRecipePanels.recipePanelItem)) return stack;
+        Minecraft mc = Minecraft.getInstance();
+        //#if <=1.21.1
+        boolean shown = mc.screen != null && (testShift || net.minecraft.client.gui.screens.Screen.hasShiftDown());
+        //#elif <=26.1.2
+        boolean shown = mc.screen != null && (testShift || mc.hasShiftDown());
+        //#else
+        boolean shown = mc.gui.screen() != null && (testShift || mc.hasShiftDown());
+        //#endif
+        if (!shown) return stack;
+        ItemStack result = RecipePanelItem.getResult(stack);
+        return result == null || result.isEmpty() ? stack : result;
+    }
+
     /** True when the press matches NEI's own binding of that name, or {@code fallback} when NEI registers none. */
     //#if >=26.1.2
     private static boolean isNeiKey(String name, int fallback, net.minecraft.client.input.KeyEvent key) {
