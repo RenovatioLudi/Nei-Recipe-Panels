@@ -3,7 +3,10 @@ package gtnhqol.neirecipepanels.client;
 //#if <=1.21.1
 import java.io.IOException;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Iterator;
+import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -55,6 +58,9 @@ public final class PanelTextures {
     private static final ArrayDeque<String> QUEUE = new ArrayDeque<>();
     private static int counter;
     private static int animationFrames;
+    private static long animationNanos;   // CPU time spent redrawing for animation, for the benchmark
+    private static long nanosAtLastTick;
+    private static final long ANIMATION_BUDGET_NS = 2_000_000; // GTNH PanelFboManager.FRAME_BUDGET_NS
     private static TextureTarget scratch;
 
     private PanelTextures() {}
@@ -70,6 +76,7 @@ public final class PanelTextures {
         boolean failed;
         int[] area;
         boolean animate;
+        long animatedAt;
         long lastUsed = System.nanoTime();
 
         Entry(String key, RecipeSnapshot snapshot, PanelSettings settings) {
@@ -116,6 +123,10 @@ public final class PanelTextures {
     /** How many times a picture was redrawn for animation; the smoke test reads it. */
     public static int animationFrames() {
         return animationFrames;
+    }
+
+    public static long animationNanos() {
+        return animationNanos;
     }
 
     /** True when drawing this panel was tried and failed (too large for a panel, or NEI threw). */
@@ -172,13 +183,25 @@ public final class PanelTextures {
         }
         Entry queued = key == null ? null : ENTRIES.get(key);
         if (queued != null) draw(mc, queued);
-        // GTNH re-renders the items of the panels the player stands near, once a tick
+        // GTNH re-renders the items of the panels the player stands near, once a tick, and stops at 2 ms of work; the
+        // ones left out go first the next time
+        List<Entry> near = new ArrayList<>();
         for (Entry e : ENTRIES.values()) {
-            if (!e.animate) continue;
+            if (e.animate && e != queued && !e.failed && e.location != null) near.add(e);
             e.animate = false;
-            if (e == queued || e.failed || e.location == null) continue;
+        }
+        near.sort(Comparator.comparingLong(e -> e.animatedAt));
+        long spent = animationNanos - nanosAtLastTick; // what the last tick's redraws still cost after it
+        nanosAtLastTick = animationNanos;
+        for (Entry e : near) {
+            long start = System.nanoTime();
+            e.animatedAt = start;
             animationFrames++;
             draw(mc, e);
+            long took = System.nanoTime() - start;
+            animationNanos += took;
+            spent += took;
+            if (spent >= ANIMATION_BUDGET_NS) break;
         }
     }
 
@@ -332,6 +355,8 @@ public final class PanelTextures {
 //#elif 26.1.2 26.2 26.3 26.4
 import java.lang.reflect.Field;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -378,6 +403,9 @@ public final class PanelTextures {
     private static final ArrayDeque<String> QUEUE = new ArrayDeque<>();
     private static int counter;
     private static int animationFrames;
+    private static long animationNanos;   // CPU time spent redrawing for animation, for the benchmark
+    private static long nanosAtLastTick;
+    private static final long ANIMATION_BUDGET_NS = 2_000_000; // GTNH PanelFboManager.FRAME_BUDGET_NS
     private static GuiRenderState state;
     private static GuiRenderer renderer;
     private static TextureTarget scratch;
@@ -396,6 +424,7 @@ public final class PanelTextures {
         String renderedStatus;
         boolean failed;
         boolean animate;
+        long animatedAt;
         /** What the drawing paints, {minX, minY, maxX, maxY} from its corner; null until the GPU has answered. */
         int[] area;
         boolean measuring;
@@ -417,6 +446,10 @@ public final class PanelTextures {
     /** How many times a picture was redrawn for animation; the smoke test reads it. */
     public static int animationFrames() {
         return animationFrames;
+    }
+
+    public static long animationNanos() {
+        return animationNanos;
     }
 
     /** True when drawing this panel was tried and failed (too large for a panel, or NEI threw). */
@@ -470,13 +503,25 @@ public final class PanelTextures {
         }
         Entry queued = key == null ? null : ENTRIES.get(key);
         if (queued != null) draw(mc, queued);
-        // GTNH re-renders the items of the panels the player stands near, once a tick
+        // GTNH re-renders the items of the panels the player stands near, once a tick, and stops at 2 ms of work; the
+        // ones left out go first the next time
+        List<Entry> near = new ArrayList<>();
         for (Entry e : ENTRIES.values()) {
-            if (!e.animate) continue;
+            if (e.animate && e != queued && !e.failed && e.location != null) near.add(e);
             e.animate = false;
-            if (e == queued || e.failed || e.location == null) continue;
+        }
+        near.sort(Comparator.comparingLong(e -> e.animatedAt));
+        long spent = animationNanos - nanosAtLastTick; // what the last tick's redraws still cost after it
+        nanosAtLastTick = animationNanos;
+        for (Entry e : near) {
+            long start = System.nanoTime();
+            e.animatedAt = start;
             animationFrames++;
             draw(mc, e);
+            long took = System.nanoTime() - start;
+            animationNanos += took;
+            spent += took;
+            if (spent >= ANIMATION_BUDGET_NS) break;
         }
     }
 
@@ -576,7 +621,9 @@ public final class PanelTextures {
         e.reading = true;
         PanelGpu.read(target, px, pixels -> {
             e.reading = false;
+            long start = System.nanoTime();
             if (e.picture == picture) picture.upload(pixels); // not released meanwhile
+            animationNanos += System.nanoTime() - start;
         });
     }
 
@@ -647,6 +694,10 @@ public final class PanelTextures {
             gtnhqol.neirecipepanels.config.PanelSettings settings) {}
 
     public static int animationFrames() {
+        return 0;
+    }
+
+    public static long animationNanos() {
         return 0;
     }
 
