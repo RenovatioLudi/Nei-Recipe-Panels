@@ -35,21 +35,21 @@ public abstract class ContainerScreenMixin {
     private void neirecipepanels$keyPressed(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
         SlotWidget widget = getHoveredSlot();
         Slot slot = widget == null ? null : widget.slot();
-        if (PanelClient.handleContainerKey((AbstractContainerScreen<?>) (Object) this, slot, event.key())) {
+        if (PanelClient.handleContainerKey((AbstractContainerScreen<?>) (Object) this, slot, event)) {
             cir.setReturnValue(true);
         }
     }
     //#elif >=26.1.2
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true, require = 0)
     private void neirecipepanels$keyPressed(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
-        if (PanelClient.handleContainerKey((AbstractContainerScreen<?>) (Object) this, hoveredSlot, event.key())) {
+        if (PanelClient.handleContainerKey((AbstractContainerScreen<?>) (Object) this, hoveredSlot, event)) {
             cir.setReturnValue(true);
         }
     }
     //#else
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true, require = 0)
     private void neirecipepanels$keyPressed(int keyCode, int scanCode, int modifiers, CallbackInfoReturnable<Boolean> cir) {
-        if (PanelClient.handleContainerKey((AbstractContainerScreen<?>) (Object) this, hoveredSlot, keyCode)) {
+        if (PanelClient.handleContainerKey((AbstractContainerScreen<?>) (Object) this, hoveredSlot, keyCode, scanCode)) {
             cir.setReturnValue(true);
         }
     }

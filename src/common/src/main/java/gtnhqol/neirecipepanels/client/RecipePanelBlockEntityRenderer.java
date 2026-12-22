@@ -75,6 +75,8 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
 
     //#if >=26.1.2
     private static final Identifier PANEL_BG = NEIRecipePanels.id("textures/gui/panel_bg.png");
+    /** NEI's own backdrop, which GTNH uses; the bundled sheet covers running without NEI. */
+    private static final Identifier NEI_BG = Identifier.parse("notenoughitems:textures/gui/recipebg.png");
     private final ItemModelResolver itemModelResolver;
     private final Font font;
 
@@ -126,6 +128,7 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         PanelSettings settings = be.settings();
         state.transparent = settings.transparent;
 
+        state.drawn = null;
         CompoundTag raw = be.getSnapshot();
         RecipeSnapshot snapshot = RecipeSnapshot.read(raw);
         if (snapshot == null) {
@@ -144,7 +147,16 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
 
         state.showStatus = false;
         state.statusKey = "";
-        state.drawn = NEIRecipePanels.client.isNeiLoaded() ? PanelTextures.get(snapshot, settings) : null;
+        if (NEIRecipePanels.client.isNeiLoaded()) {
+            state.drawn = PanelTextures.get(snapshot, settings);
+            if (state.drawn == null) {
+                state.showStatus = true;
+                state.statusKey = PanelTextures.failed(snapshot, settings) ? "neirecipepanels.render.failed"
+                        : "neirecipepanels.render.loading";
+                state.layout = PanelLayout.compute(null, settings);
+                return;
+            }
+        }
         state.layout = PanelLayout.compute(snapshot, settings);
 
         for (PanelLayout.SlotBox box : state.layout.inputSlots) {
@@ -199,7 +211,7 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         }
 
         // 1. Backdrop, slots, and crafting arrow
-        RenderType rt = RenderTypes.text(PANEL_BG);
+        RenderType rt = RenderTypes.text(NEIRecipePanels.client.isNeiLoaded() ? NEI_BG : PANEL_BG);
         collector.submitCustomGeometry(poseStack, rt, (pose, consumer) -> {
             if (!state.transparent || state.showStatus) {
                 emitNineSlice(pose, consumer, side, half, pxScale, 0.0f);
@@ -295,6 +307,8 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
     }
     //#else
     private static final ResourceLocation PANEL_BG = NEIRecipePanels.id("textures/gui/panel_bg.png");
+    /** NEI's own backdrop, which GTNH uses; the bundled sheet covers running without NEI. */
+    private static final ResourceLocation NEI_BG = ResourceLocation.tryParse("notenoughitems:textures/gui/recipebg.png");
     private final ItemRenderer itemRenderer;
     private final Font font;
 
@@ -332,6 +346,16 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
             statusKey = NEIRecipePanels.client.statusKey(snapshot);
         }
 
+        ResourceLocation drawn = null;
+        if (!showStatus && NEIRecipePanels.client.isNeiLoaded()) {
+            drawn = PanelTextures.get(snapshot, settings);
+            if (drawn == null) {
+                showStatus = true;
+                statusKey = PanelTextures.failed(snapshot, settings) ? "neirecipepanels.render.failed"
+                        : "neirecipepanels.render.loading";
+            }
+        }
+
         PanelLayout layout = PanelLayout.compute(showStatus ? null : snapshot, settings);
         int side = layout.side;
         float half = MAX_EXTENT / 2f;
@@ -341,18 +365,15 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         beginFace(poseStack, face);
 
         // NEI's own drawing of the recipe, drawn once into a texture (see PanelTextures)
-        if (!showStatus && NEIRecipePanels.client.isNeiLoaded()) {
-            ResourceLocation drawn = PanelTextures.get(snapshot, settings);
-            if (drawn != null) {
-                VertexConsumer quad = buffers.getBuffer(RenderType.text(drawn));
-                emitFullTexture(poseStack.last(), quad, half, 0.0f);
-                poseStack.popPose();
-                return;
-            }
+        if (drawn != null) {
+            VertexConsumer quad = buffers.getBuffer(RenderType.text(drawn));
+            emitFullTexture(poseStack.last(), quad, half, 0.0f);
+            poseStack.popPose();
+            return;
         }
 
         // 1. Backdrop, slots, and crafting arrow
-        VertexConsumer consumer = buffers.getBuffer(RenderType.text(PANEL_BG));
+        VertexConsumer consumer = buffers.getBuffer(RenderType.text(NEIRecipePanels.client.isNeiLoaded() ? NEI_BG : PANEL_BG));
         PoseStack.Pose pose = poseStack.last();
         if (!settings.transparent || showStatus) {
             emitNineSlice(pose, consumer, side, half, pxScale, 0.0f);

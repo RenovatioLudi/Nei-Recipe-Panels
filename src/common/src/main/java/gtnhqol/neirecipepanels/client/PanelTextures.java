@@ -47,7 +47,7 @@ public final class PanelTextures {
     private static final long EVICT_AFTER_NS = 10_000_000_000L;
     private static final int TEXT_OPAQUE = 0xFF404040;  // stand-in for NEI's ColorUtils.textGray
     private static final int TEXT_TRANSPARENT = 0xFFFFFFFF;
-    private static final ResourceLocation BG = NEIRecipePanels.id("textures/gui/panel_bg.png");
+    private static final ResourceLocation BG = ResourceLocation.tryParse("notenoughitems:textures/gui/recipebg.png");
     private static final int BG_SRC_W = 176, BG_SRC_H = 166, BG_BORDER = 5, BG_TEX = 256;
 
     private static final Map<String, Entry> ENTRIES = new LinkedHashMap<>(16, 0.75f, true);
@@ -103,10 +103,20 @@ public final class PanelTextures {
         }
     }
 
+    /** True when drawing this panel was tried and failed (too large for a panel, or NEI threw). */
+    public static boolean failed(RecipeSnapshot snapshot, PanelSettings settings) {
+        Entry e = ENTRIES.get(key(snapshot, settings));
+        return e != null && e.failed;
+    }
+
+    private static String key(RecipeSnapshot snapshot, PanelSettings settings) {
+        return snapshot.recipeId() + "#" + java.util.Arrays.toString(snapshot.selection()) + "#" + settings.customName
+                + "#" + settings.transparent + "#" + PanelConfig.Client.supersample;
+    }
+
     /** The finished texture for this panel, or null while it is not drawn yet (it is queued). */
     public static ResourceLocation get(RecipeSnapshot snapshot, PanelSettings settings) {
-        String key = snapshot.recipeId() + "#" + java.util.Arrays.toString(snapshot.selection()) + "#" + settings.customName
-                + "#" + settings.transparent + "#" + PanelConfig.Client.supersample;
+        String key = key(snapshot, settings);
         Entry e = ENTRIES.get(key);
         if (e == null) {
             if (ENTRIES.size() >= MAX_PANELS) evictOldest();
@@ -135,7 +145,7 @@ public final class PanelTextures {
         if (key == null) {
             // A drawing's status can change after a recipe reload: draw again when it did.
             for (Entry e : ENTRIES.values()) {
-                if (e.location != null && !e.failed) {
+                if (e.renderedStatus != null && !e.failed) {
                     RecipeDrawing d = NeiBridge.drawing(e.snapshot);
                     if (d != null && !d.status().name().equals(e.renderedStatus)) {
                         key = e.key;
@@ -339,7 +349,7 @@ public final class PanelTextures {
     private static final long EVICT_AFTER_NS = 10_000_000_000L;
     private static final int TEXT_OPAQUE = 0xFF404040;
     private static final int TEXT_TRANSPARENT = 0xFFFFFFFF;
-    private static final Identifier BG = NEIRecipePanels.id("textures/gui/panel_bg.png");
+    private static final Identifier BG = Identifier.parse("notenoughitems:textures/gui/recipebg.png");
     private static final int BG_SRC_W = 176, BG_SRC_H = 166, BG_BORDER = 5, BG_TEX = 256;
 
     private static final Map<String, Entry> ENTRIES = new LinkedHashMap<>(16, 0.75f, true);
@@ -371,9 +381,19 @@ public final class PanelTextures {
         }
     }
 
-    public static Identifier get(RecipeSnapshot snapshot, PanelSettings settings) {
-        String key = snapshot.recipeId() + "#" + Arrays.toString(snapshot.selection()) + "#" + settings.customName
+    /** True when drawing this panel was tried and failed (too large for a panel, or NEI threw). */
+    public static boolean failed(RecipeSnapshot snapshot, PanelSettings settings) {
+        Entry e = ENTRIES.get(key(snapshot, settings));
+        return e != null && e.failed;
+    }
+
+    private static String key(RecipeSnapshot snapshot, PanelSettings settings) {
+        return snapshot.recipeId() + "#" + Arrays.toString(snapshot.selection()) + "#" + settings.customName
                 + "#" + settings.transparent + "#" + PanelConfig.Client.supersample;
+    }
+
+    public static Identifier get(RecipeSnapshot snapshot, PanelSettings settings) {
+        String key = key(snapshot, settings);
         Entry e = ENTRIES.get(key);
         if (e == null) {
             if (ENTRIES.size() >= MAX_PANELS) evictOldest();
@@ -400,7 +420,7 @@ public final class PanelTextures {
         String key = QUEUE.poll();
         if (key == null) {
             for (Entry e : ENTRIES.values()) {
-                if (e.location != null && !e.failed) {
+                if (e.renderedStatus != null && !e.failed) {
                     RecipeDrawing d = NeiBridge.drawing(e.snapshot);
                     if (d != null && !d.status().name().equals(e.renderedStatus)) {
                         key = e.key;
