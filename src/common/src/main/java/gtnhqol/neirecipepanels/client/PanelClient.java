@@ -12,6 +12,13 @@ import gtnhqol.neirecipepanels.config.PanelConfig;
 import gtnhqol.neirecipepanels.item.RecipePanelItem;
 import gtnhqol.neirecipepanels.network.Packets;
 import net.minecraft.client.Minecraft;
+import gtnhqol.neirecipepanels.block.RecipePanelBlock;
+import gtnhqol.neirecipepanels.block.RecipePanelBlockEntity;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -151,6 +158,17 @@ public final class PanelClient {
 
     private static boolean isBlueprint(ItemStack stack) {
         return stack != null && !stack.isEmpty() && stack.is(NEIRecipePanels.recipeBlueprintItem);
+    }
+
+    /** GTNH PanelFboManager.requestAnimation: within 3 blocks of the panel's centre, with a clear ray to it. */
+    static boolean inAnimationRange(RecipePanelBlockEntity be, Vec3 eye) {
+        Direction face = be.getBlockState().getValue(RecipePanelBlock.FACING);
+        Vec3 centre = Vec3.atCenterOf(be.getBlockPos()).subtract(new Vec3(face.getStepX(), face.getStepY(), face.getStepZ()).scale(0.49));
+        Minecraft mc = Minecraft.getInstance();
+        if (eye.distanceToSqr(centre) > 3 * 3 || mc.level == null || mc.player == null) return false;
+        BlockHitResult hit = mc.level.clip(new ClipContext(eye, centre, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE,
+                mc.player));
+        return hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(be.getBlockPos());
     }
 
     /** True when the press matches NEI's own binding of that name, or {@code fallback} when NEI registers none. */

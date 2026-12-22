@@ -148,6 +148,7 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         state.showStatus = false;
         state.statusKey = "";
         if (NEIRecipePanels.client.isNeiLoaded()) {
+            if (PanelClient.inAnimationRange(be, cameraPos)) PanelTextures.animate(snapshot, settings);
             state.drawn = PanelTextures.get(snapshot, settings);
             if (state.drawn == null) {
                 state.showStatus = true;
@@ -348,6 +349,7 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
 
         ResourceLocation drawn = null;
         if (!showStatus && NEIRecipePanels.client.isNeiLoaded()) {
+            if (PanelClient.inAnimationRange(be, eye)) PanelTextures.animate(snapshot, settings);
             drawn = PanelTextures.get(snapshot, settings);
             if (drawn == null) {
                 showStatus = true;

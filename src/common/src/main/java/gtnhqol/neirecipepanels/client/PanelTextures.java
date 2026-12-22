@@ -53,6 +53,7 @@ public final class PanelTextures {
     private static final Map<String, Entry> ENTRIES = new LinkedHashMap<>(16, 0.75f, true);
     private static final ArrayDeque<String> QUEUE = new ArrayDeque<>();
     private static int counter;
+    private static int animationFrames;
     private static TextureTarget scratch;
 
     private PanelTextures() {}
@@ -66,6 +67,8 @@ public final class PanelTextures {
         ResourceLocation location;
         String renderedStatus;
         boolean failed;
+        int[] area;
+        boolean animate;
         long lastUsed = System.nanoTime();
 
         Entry(String key, RecipeSnapshot snapshot, PanelSettings settings) {
@@ -101,6 +104,17 @@ public final class PanelTextures {
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
         }
+    }
+
+    /** Redraws this picture on the next tick, so its items animate. GTNH does that for panels within 3 blocks. */
+    public static void animate(RecipeSnapshot snapshot, PanelSettings settings) {
+        Entry e = ENTRIES.get(key(snapshot, settings));
+        if (e != null) e.animate = true;
+    }
+
+    /** How many times a picture was redrawn for animation; the smoke test reads it. */
+    public static int animationFrames() {
+        return animationFrames;
     }
 
     /** True when drawing this panel was tried and failed (too large for a panel, or NEI threw). */
@@ -148,14 +162,26 @@ public final class PanelTextures {
                 if (e.renderedStatus != null && !e.failed) {
                     RecipeDrawing d = NeiBridge.drawing(e.snapshot);
                     if (d != null && !d.status().name().equals(e.renderedStatus)) {
+                        e.area = null;
                         key = e.key;
                         break;
                     }
                 }
             }
         }
-        Entry e = key == null ? null : ENTRIES.get(key);
-        if (e == null) return;
+        Entry queued = key == null ? null : ENTRIES.get(key);
+        if (queued != null) draw(mc, queued);
+        // GTNH re-renders the items of the panels the player stands near, once a tick
+        for (Entry e : ENTRIES.values()) {
+            if (!e.animate) continue;
+            e.animate = false;
+            if (e == queued || e.failed || e.location == null) continue;
+            animationFrames++;
+            draw(mc, e);
+        }
+    }
+
+    private static void draw(Minecraft mc, Entry e) {
         try {
             render(mc, e);
         } catch (RuntimeException | LinkageError ex) {
@@ -202,7 +228,8 @@ public final class PanelTextures {
         }
 
         // GTNH centres what the handler really draws (PanelFboManager.measureDrawnArea), not NEI's full recipe box.
-        int[] area = measure(mc, drawing);
+        if (e.area == null) e.area = measure(mc, drawing);
+        int[] area = e.area;
         int bodyW = area[2] - area[0];
         int bodyH = area[3] - area[1];
         // The panel's size comes from NEI's box (GTNH's background fills all of it), the centring from what is drawn.
@@ -325,8 +352,6 @@ import gtnhqol.neirecipepanels.config.PanelSettings;
 import gtnhqol.neirecipepanels.recipe.RecipeSnapshot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import com.mojang.blaze3d.platform.NativeImage;
-import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.renderer.GameRenderer;
@@ -355,6 +380,7 @@ public final class PanelTextures {
     private static final Map<String, Entry> ENTRIES = new LinkedHashMap<>(16, 0.75f, true);
     private static final ArrayDeque<String> QUEUE = new ArrayDeque<>();
     private static int counter;
+    private static int animationFrames;
     private static GuiRenderState state;
     private static GuiRenderer renderer;
     private static TextureTarget scratch;
@@ -366,9 +392,13 @@ public final class PanelTextures {
         final RecipeSnapshot snapshot;
         final PanelSettings settings;
         TextureTarget target;
+        PanelGpu.Picture picture;
         Identifier location;
+        /** A readback of the target is on its way. */
+        boolean reading;
         String renderedStatus;
         boolean failed;
+        boolean animate;
         /** What the drawing paints, {minX, minY, maxX, maxY} from its corner; null until the GPU has answered. */
         int[] area;
         boolean measuring;
@@ -379,6 +409,17 @@ public final class PanelTextures {
             this.snapshot = snapshot;
             this.settings = settings;
         }
+    }
+
+    /** Redraws this picture on the next tick, so its items animate. GTNH does that for panels within 3 blocks. */
+    public static void animate(RecipeSnapshot snapshot, PanelSettings settings) {
+        Entry e = ENTRIES.get(key(snapshot, settings));
+        if (e != null) e.animate = true;
+    }
+
+    /** How many times a picture was redrawn for animation; the smoke test reads it. */
+    public static int animationFrames() {
+        return animationFrames;
     }
 
     /** True when drawing this panel was tried and failed (too large for a panel, or NEI threw). */
@@ -403,7 +444,7 @@ public final class PanelTextures {
             return null;
         }
         e.lastUsed = System.nanoTime();
-        return e.failed ? null : e.location;
+        return e.failed || e.picture == null || !e.picture.filled ? null : e.location;
     }
 
     public static void tick() {
@@ -423,14 +464,26 @@ public final class PanelTextures {
                 if (e.renderedStatus != null && !e.failed) {
                     RecipeDrawing d = NeiBridge.drawing(e.snapshot);
                     if (d != null && !d.status().name().equals(e.renderedStatus)) {
+                        e.area = null;
                         key = e.key;
                         break;
                     }
                 }
             }
         }
-        Entry e = key == null ? null : ENTRIES.get(key);
-        if (e == null) return;
+        Entry queued = key == null ? null : ENTRIES.get(key);
+        if (queued != null) draw(mc, queued);
+        // GTNH re-renders the items of the panels the player stands near, once a tick
+        for (Entry e : ENTRIES.values()) {
+            if (!e.animate) continue;
+            e.animate = false;
+            if (e == queued || e.failed || e.location == null) continue;
+            animationFrames++;
+            draw(mc, e);
+        }
+    }
+
+    private static void draw(Minecraft mc, Entry e) {
         try {
             render(mc, e);
         } catch (RuntimeException | LinkageError | ReflectiveOperationException ex) {
@@ -461,7 +514,9 @@ public final class PanelTextures {
     private static void release(Entry e) {
         Minecraft mc = Minecraft.getInstance();
         if (e.location != null) mc.getTextureManager().release(e.location);
+        if (e.picture != null) e.picture.close();
         if (e.target != null) e.target.destroyBuffers();
+        e.picture = null;
         e.target = null;
         e.location = null;
     }
@@ -502,10 +557,12 @@ public final class PanelTextures {
         int ss = Math.max(1, PanelConfig.Client.supersample);
         int px = side * ss;
 
+        if (e.reading) return;
         if (e.target == null) {
             e.target = PanelGpu.newTarget(px);
             e.location = NEIRecipePanels.id("dynamic/panel_" + (counter++));
-            PanelGpu.register(e.location, e.target);
+            e.picture = new PanelGpu.Picture(px);
+            PanelGpu.register(e.location, e.picture);
         }
         RenderTarget target = e.target;
         PanelGpu.clear(target);
@@ -522,6 +579,12 @@ public final class PanelTextures {
         drawing.draw(g, ox, oy, 0);
 
         PanelGpu.draw(mc, renderer, target, px, ss);
+        PanelGpu.Picture picture = e.picture;
+        e.reading = true;
+        PanelGpu.read(target, px, pixels -> {
+            e.reading = false;
+            if (e.picture == picture) picture.upload(pixels); // not released meanwhile
+        });
     }
 
     /** Draws the recipe alone and reads it back; the answer comes a frame or so later and queues the panel again. */
@@ -533,20 +596,20 @@ public final class PanelTextures {
         drawing.draw(g, MEASURE_PADDING, MEASURE_PADDING, 0);
         PanelGpu.draw(mc, renderer, scratch, MAX_SIDE, 1);
         int width = drawing.width(), height = drawing.height();
-        Screenshot.takeScreenshot(scratch, image -> {
-            try (image) {
-                e.area = paintedArea(image, width, height);
-            }
+        PanelGpu.read(scratch, MAX_SIDE, pixels -> {
+            e.area = paintedArea(pixels, width, height);
+            e.measuring = false;
             QUEUE.add(e.key);
         });
     }
 
-    /** The bounds of everything that is not the cleared black, or NEI's box when nothing is. */
-    private static int[] paintedArea(NativeImage image, int width, int height) {
+    /** The bounds of everything painted, or NEI's box when nothing is. The rows of a readback run bottom up. */
+    private static int[] paintedArea(java.nio.ByteBuffer rgba, int width, int height) {
         int minX = MAX_SIDE, minY = MAX_SIDE, maxX = 0, maxY = 0;
-        for (int y = 0; y < MAX_SIDE; y++) {
+        for (int row = 0; row < MAX_SIDE; row++) {
             for (int x = 0; x < MAX_SIDE; x++) {
-                if ((image.getPixel(x, y) & 0xFFFFFF) == 0) continue;
+                if (rgba.get((row * MAX_SIDE + x) * 4 + 3) == 0) continue;
+                int y = MAX_SIDE - 1 - row;
                 minX = Math.min(minX, x);
                 maxX = Math.max(maxX, x + 1);
                 minY = Math.min(minY, y);
@@ -581,6 +644,18 @@ public final class PanelTextures {
     }
 
     public static void tick() {}
+
+    public static boolean failed(gtnhqol.neirecipepanels.recipe.RecipeSnapshot snapshot,
+            gtnhqol.neirecipepanels.config.PanelSettings settings) {
+        return false;
+    }
+
+    public static void animate(gtnhqol.neirecipepanels.recipe.RecipeSnapshot snapshot,
+            gtnhqol.neirecipepanels.config.PanelSettings settings) {}
+
+    public static int animationFrames() {
+        return 0;
+    }
 
     public static void clear() {}
 //#endif
