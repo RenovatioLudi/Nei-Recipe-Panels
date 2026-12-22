@@ -192,14 +192,14 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
 
         if (state.drawn != null) {
             Identifier drawnTexture = state.drawn;
-            collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(drawnTexture),
+            collector.submitCustomGeometry(poseStack, RenderTypes.text(drawnTexture),
                     (pose, consumer) -> emitFullTexture(pose, consumer, half, 0.0f));
             poseStack.popPose();
             return;
         }
 
         // 1. Backdrop, slots, and crafting arrow
-        RenderType rt = RenderTypes.entityCutout(PANEL_BG);
+        RenderType rt = RenderTypes.text(PANEL_BG);
         collector.submitCustomGeometry(poseStack, rt, (pose, consumer) -> {
             if (!state.transparent || state.showStatus) {
                 emitNineSlice(pose, consumer, side, half, pxScale, 0.0f);
@@ -344,7 +344,7 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         if (!showStatus && NEIRecipePanels.client.isNeiLoaded()) {
             ResourceLocation drawn = PanelTextures.get(snapshot, settings);
             if (drawn != null) {
-                VertexConsumer quad = buffers.getBuffer(RenderType.entityTranslucent(drawn));
+                VertexConsumer quad = buffers.getBuffer(RenderType.text(drawn));
                 emitFullTexture(poseStack.last(), quad, half, 0.0f);
                 poseStack.popPose();
                 return;
@@ -352,7 +352,7 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         }
 
         // 1. Backdrop, slots, and crafting arrow
-        VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutout(PANEL_BG));
+        VertexConsumer consumer = buffers.getBuffer(RenderType.text(PANEL_BG));
         PoseStack.Pose pose = poseStack.last();
         if (!settings.transparent || showStatus) {
             emitNineSlice(pose, consumer, side, half, pxScale, 0.0f);

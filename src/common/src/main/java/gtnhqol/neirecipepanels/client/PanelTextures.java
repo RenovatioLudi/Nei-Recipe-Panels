@@ -9,6 +9,11 @@ import java.util.Map;
 
 import codechicken.nei.api.RecipeDrawing;
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import java.nio.ByteBuffer;
+import java.util.function.Consumer;
+import org.lwjgl.system.MemoryUtil;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL30;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexSorting;
@@ -38,7 +43,7 @@ public final class PanelTextures {
     private static final int MAX_PANELS = 128;          // GTNH PanelFboManager.MAX_PANELS
     private static final int MAX_SIDE = 512;            // GTNH panel MAX_SIDE
     private static final int TITLE_HEIGHT = 14;         // GTNH TITLE_HEIGHT
-    private static final int MIN_BODY_WIDTH = 166;
+    private static final int MEASURE_PADDING = 64;      // GTNH MEASURE_PADDING
     private static final long EVICT_AFTER_NS = 10_000_000_000L;
     private static final int TEXT_OPAQUE = 0xFF404040;  // stand-in for NEI's ColorUtils.textGray
     private static final int TEXT_TRANSPARENT = 0xFFFFFFFF;
@@ -48,6 +53,7 @@ public final class PanelTextures {
     private static final Map<String, Entry> ENTRIES = new LinkedHashMap<>(16, 0.75f, true);
     private static final ArrayDeque<String> QUEUE = new ArrayDeque<>();
     private static int counter;
+    private static TextureTarget scratch;
 
     private PanelTextures() {}
 
@@ -87,6 +93,14 @@ public final class PanelTextures {
 
         @Override
         public void releaseId() {}
+
+        /** The render type asks for nearest sampling; GTNH samples its mipmapped panel linearly (PanelTexture). */
+        @Override
+        public void setFilter(boolean blur, boolean mipmap) {
+            bind();
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        }
     }
 
     /** The finished texture for this panel, or null while it is not drawn yet (it is queued). */
@@ -177,25 +191,43 @@ public final class PanelTextures {
             return;
         }
 
-        int bodyW = Math.max(MIN_BODY_WIDTH, drawing.width());
-        int bodyH = drawing.height();
-        int side = Math.max(176, Math.max(bodyW + 24, bodyH + TITLE_HEIGHT + 24));
+        // GTNH centres what the handler really draws (PanelFboManager.measureDrawnArea), not NEI's full recipe box.
+        int[] area = measure(mc, drawing);
+        int bodyW = area[2] - area[0];
+        int bodyH = area[3] - area[1];
+        // The panel's size comes from NEI's box (GTNH's background fills all of it), the centring from what is drawn.
+        int side = Math.max(176, Math.max(Math.max(bodyW, drawing.width()) + 24, bodyH + TITLE_HEIGHT + 24));
         if (side > MAX_SIDE) {
             e.failed = true;
             return;
         }
-        int ox = (side - bodyW) / 2;
-        int oy = TITLE_HEIGHT + (side - TITLE_HEIGHT - bodyH) / 2;
+        int ox = (side - bodyW) / 2 - area[0];
+        int oy = TITLE_HEIGHT + (side - TITLE_HEIGHT - bodyH) / 2 - area[1];
         int px = side * PanelConfig.Client.supersample;
 
         if (e.target == null) {
             e.target = new TextureTarget(px, px, true, Minecraft.ON_OSX);
-            e.target.setFilterMode(org.lwjgl.opengl.GL11.GL_LINEAR);
             e.texture = new PanelTexture(e.target);
             e.location = NEIRecipePanels.id("dynamic/panel_" + (counter++));
             mc.getTextureManager().register(e.location, e.texture);
         }
-        RenderTarget target = e.target;
+        paint(mc, e.target, side, g -> {
+            Font font = mc.font;
+            if (!e.settings.transparent) drawBackdrop(g, side);
+            String title = e.settings.customName.isEmpty() ? drawing.title() : e.settings.customName;
+            if (title != null && !title.isEmpty()) {
+                String trimmed = font.plainSubstrByWidth(title, side - 16);
+                g.drawString(font, trimmed, (side - font.width(trimmed)) / 2, 5,
+                        e.settings.transparent ? TEXT_TRANSPARENT : TEXT_OPAQUE, false);
+            }
+            drawing.draw(g, ox, oy, 0);
+        });
+        e.texture.bind();
+        GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
+    }
+
+    /** Draws into a target of {@code side} by {@code side} GUI units, then puts the main framebuffer back. */
+    private static void paint(Minecraft mc, RenderTarget target, int side, Consumer<GuiGraphics> painter) {
         target.setClearColor(0f, 0f, 0f, 0f);
         target.clear(Minecraft.ON_OSX);
         target.bindWrite(true);
@@ -208,15 +240,7 @@ public final class PanelTextures {
         try {
             Lighting.setupFor3DItems();
             GuiGraphics g = new GuiGraphics(mc, mc.renderBuffers().bufferSource());
-            Font font = mc.font;
-            if (!e.settings.transparent) drawBackdrop(g, side);
-            String title = e.settings.customName.isEmpty() ? drawing.title() : e.settings.customName;
-            if (title != null && !title.isEmpty()) {
-                String trimmed = font.plainSubstrByWidth(title, side - 16);
-                g.drawString(font, trimmed, (side - font.width(trimmed)) / 2, 5,
-                        e.settings.transparent ? TEXT_TRANSPARENT : TEXT_OPAQUE, false);
-            }
-            drawing.draw(g, ox, oy, 0);
+            painter.accept(g);
             g.flush();
         } finally {
             PanelModelView.pop();
@@ -224,6 +248,38 @@ public final class PanelTextures {
             RenderSystem.restoreProjectionMatrix();
             target.unbindWrite();
             mc.getMainRenderTarget().bindWrite(true);
+        }
+    }
+
+    /**
+     * What the drawing really paints, as {minX, minY, maxX, maxY} from its own top-left corner. Falls back to NEI's box
+     * when nothing shows up.
+     */
+    private static int[] measure(Minecraft mc, RecipeDrawing drawing) {
+        if (scratch == null) {
+            scratch = new TextureTarget(MAX_SIDE, MAX_SIDE, true, Minecraft.ON_OSX);
+        }
+        paint(mc, scratch, MAX_SIDE, g -> drawing.draw(g, MEASURE_PADDING, MEASURE_PADDING, 0));
+        ByteBuffer pixels = MemoryUtil.memAlloc(MAX_SIDE * MAX_SIDE * 4);
+        try {
+            RenderSystem.bindTexture(scratch.getColorTextureId());
+            GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, pixels);
+            int minX = MAX_SIDE, minY = MAX_SIDE, maxX = 0, maxY = 0;
+            for (int row = 0; row < MAX_SIDE; row++) {
+                for (int x = 0; x < MAX_SIDE; x++) {
+                    if (pixels.get((row * MAX_SIDE + x) * 4 + 3) == 0) continue;
+                    int y = MAX_SIDE - 1 - row; // GL rows run bottom up
+                    minX = Math.min(minX, x);
+                    maxX = Math.max(maxX, x + 1);
+                    minY = Math.min(minY, y);
+                    maxY = Math.max(maxY, y + 1);
+                }
+            }
+            if (maxX <= minX) return new int[] { 0, 0, drawing.width(), drawing.height() };
+            return new int[] { minX - MEASURE_PADDING, minY - MEASURE_PADDING,
+                    maxX - MEASURE_PADDING, maxY - MEASURE_PADDING };
+        } finally {
+            MemoryUtil.memFree(pixels);
         }
     }
 
@@ -259,6 +315,8 @@ import gtnhqol.neirecipepanels.config.PanelSettings;
 import gtnhqol.neirecipepanels.recipe.RecipeSnapshot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.renderer.GameRenderer;
@@ -277,7 +335,7 @@ public final class PanelTextures {
     private static final int MAX_PANELS = 128;
     private static final int MAX_SIDE = 512;
     private static final int TITLE_HEIGHT = 14;
-    private static final int MIN_BODY_WIDTH = 166;
+    private static final int MEASURE_PADDING = 64;      // GTNH MEASURE_PADDING
     private static final long EVICT_AFTER_NS = 10_000_000_000L;
     private static final int TEXT_OPAQUE = 0xFF404040;
     private static final int TEXT_TRANSPARENT = 0xFFFFFFFF;
@@ -289,6 +347,7 @@ public final class PanelTextures {
     private static int counter;
     private static GuiRenderState state;
     private static GuiRenderer renderer;
+    private static TextureTarget scratch;
 
     private PanelTextures() {}
 
@@ -300,6 +359,9 @@ public final class PanelTextures {
         Identifier location;
         String renderedStatus;
         boolean failed;
+        /** What the drawing paints, {minX, minY, maxX, maxY} from its corner; null until the GPU has answered. */
+        int[] area;
+        boolean measuring;
         long lastUsed = System.nanoTime();
 
         Entry(String key, RecipeSnapshot snapshot, PanelSettings settings) {
@@ -398,15 +460,25 @@ public final class PanelTextures {
             return;
         }
 
-        int bodyW = Math.max(MIN_BODY_WIDTH, drawing.width());
-        int bodyH = drawing.height();
-        int side = Math.max(176, Math.max(bodyW + 24, bodyH + TITLE_HEIGHT + 24));
+        if (state == null) {
+            state = new GuiRenderState();
+            renderer = PanelGpu.newRenderer(mc, state);
+        }
+        // GTNH centres what the handler really draws (PanelFboManager.measureDrawnArea), not NEI's full recipe box.
+        if (e.area == null) {
+            if (!e.measuring) measure(mc, e, drawing);
+            return;
+        }
+        int bodyW = e.area[2] - e.area[0];
+        int bodyH = e.area[3] - e.area[1];
+        // The panel's size comes from NEI's box (GTNH's background fills all of it), the centring from what is drawn.
+        int side = Math.max(176, Math.max(Math.max(bodyW, drawing.width()) + 24, bodyH + TITLE_HEIGHT + 24));
         if (side > MAX_SIDE) {
             e.failed = true;
             return;
         }
-        int ox = (side - bodyW) / 2;
-        int oy = TITLE_HEIGHT + (side - TITLE_HEIGHT - bodyH) / 2;
+        int ox = (side - bodyW) / 2 - e.area[0];
+        int oy = TITLE_HEIGHT + (side - TITLE_HEIGHT - bodyH) / 2 - e.area[1];
         int ss = Math.max(1, PanelConfig.Client.supersample);
         int px = side * ss;
 
@@ -418,10 +490,6 @@ public final class PanelTextures {
         RenderTarget target = e.target;
         PanelGpu.clear(target);
 
-        if (state == null) {
-            state = new GuiRenderState();
-            renderer = PanelGpu.newRenderer(mc, state);
-        }
         GuiGraphicsExtractor g = new GuiGraphicsExtractor(mc, state, side, side);
         Font font = mc.font;
         if (!e.settings.transparent) drawBackdrop(g, side);
@@ -434,6 +502,40 @@ public final class PanelTextures {
         drawing.draw(g, ox, oy, 0);
 
         PanelGpu.draw(mc, renderer, target, px, ss);
+    }
+
+    /** Draws the recipe alone and reads it back; the answer comes a frame or so later and queues the panel again. */
+    private static void measure(Minecraft mc, Entry e, RecipeDrawing drawing) throws ReflectiveOperationException {
+        e.measuring = true;
+        if (scratch == null) scratch = PanelGpu.newTarget(MAX_SIDE);
+        PanelGpu.clear(scratch);
+        GuiGraphicsExtractor g = new GuiGraphicsExtractor(mc, state, MAX_SIDE, MAX_SIDE);
+        drawing.draw(g, MEASURE_PADDING, MEASURE_PADDING, 0);
+        PanelGpu.draw(mc, renderer, scratch, MAX_SIDE, 1);
+        int width = drawing.width(), height = drawing.height();
+        Screenshot.takeScreenshot(scratch, image -> {
+            try (image) {
+                e.area = paintedArea(image, width, height);
+            }
+            QUEUE.add(e.key);
+        });
+    }
+
+    /** The bounds of everything that is not the cleared black, or NEI's box when nothing is. */
+    private static int[] paintedArea(NativeImage image, int width, int height) {
+        int minX = MAX_SIDE, minY = MAX_SIDE, maxX = 0, maxY = 0;
+        for (int y = 0; y < MAX_SIDE; y++) {
+            for (int x = 0; x < MAX_SIDE; x++) {
+                if ((image.getPixel(x, y) & 0xFFFFFF) == 0) continue;
+                minX = Math.min(minX, x);
+                maxX = Math.max(maxX, x + 1);
+                minY = Math.min(minY, y);
+                maxY = Math.max(maxY, y + 1);
+            }
+        }
+        if (maxX <= minX) return new int[] { 0, 0, width, height };
+        return new int[] { minX - MEASURE_PADDING, minY - MEASURE_PADDING,
+                maxX - MEASURE_PADDING, maxY - MEASURE_PADDING };
     }
 
     private static void drawBackdrop(GuiGraphicsExtractor g, int side) {
