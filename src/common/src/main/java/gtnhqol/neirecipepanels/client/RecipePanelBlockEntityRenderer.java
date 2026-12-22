@@ -525,8 +525,10 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         int b = Math.min(BG_BORDER, side / 2);
         int[] dx = { 0, b, side - b, side };
         int[] dy = { 0, b, side - b, side };
-        int[] sx = { 0, BG_BORDER, BG_SRC_W - BG_BORDER, BG_SRC_W };
-        int[] sy = { 0, BG_BORDER, BG_SRC_H - BG_BORDER, BG_SRC_H };
+        // NEI's recipebg.png starts 4 px in (GTNH PanelBackdrop); the bundled sheet starts at its corner
+        int m = NEIRecipePanels.client.isNeiLoaded() ? 4 : 0;
+        int[] sx = { m, m + BG_BORDER, m + BG_SRC_W - BG_BORDER, m + BG_SRC_W };
+        int[] sy = { m, m + BG_BORDER, m + BG_SRC_H - BG_BORDER, m + BG_SRC_H };
         for (int ix = 0; ix < 3; ix++) {
             for (int iy = 0; iy < 3; iy++) {
                 emitTexQuad(pose, consumer,

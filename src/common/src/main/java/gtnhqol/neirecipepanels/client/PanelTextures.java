@@ -49,6 +49,7 @@ public final class PanelTextures {
     private static final int TEXT_TRANSPARENT = 0xFFFFFFFF;
     private static final ResourceLocation BG = ResourceLocation.tryParse("notenoughitems:textures/gui/recipebg.png");
     private static final int BG_SRC_W = 176, BG_SRC_H = 166, BG_BORDER = 5, BG_TEX = 256;
+    private static final int BG_MARGIN = 4;            // GTNH PanelBackdrop: recipebg.png has a 4 px transparent margin
 
     private static final Map<String, Entry> ENTRIES = new LinkedHashMap<>(16, 0.75f, true);
     private static final ArrayDeque<String> QUEUE = new ArrayDeque<>();
@@ -324,8 +325,8 @@ public final class PanelTextures {
     private static void drawBackdrop(GuiGraphics g, int side) {
         int b = Math.min(BG_BORDER, side / 2);
         int[] dx = { 0, b, side - b, side };
-        int[] sx = { 0, BG_BORDER, BG_SRC_W - BG_BORDER, BG_SRC_W };
-        int[] sy = { 0, BG_BORDER, BG_SRC_H - BG_BORDER, BG_SRC_H };
+        int[] sx = { BG_MARGIN, BG_MARGIN + BG_BORDER, BG_MARGIN + BG_SRC_W - BG_BORDER, BG_MARGIN + BG_SRC_W };
+        int[] sy = { BG_MARGIN, BG_MARGIN + BG_BORDER, BG_MARGIN + BG_SRC_H - BG_BORDER, BG_MARGIN + BG_SRC_H };
         for (int ix = 0; ix < 3; ix++) {
             for (int iy = 0; iy < 3; iy++) {
                 g.blit(BG, dx[ix], dx[iy], dx[ix + 1] - dx[ix], dx[iy + 1] - dx[iy],
@@ -376,6 +377,7 @@ public final class PanelTextures {
     private static final int TEXT_TRANSPARENT = 0xFFFFFFFF;
     private static final Identifier BG = Identifier.parse("notenoughitems:textures/gui/recipebg.png");
     private static final int BG_SRC_W = 176, BG_SRC_H = 166, BG_BORDER = 5, BG_TEX = 256;
+    private static final int BG_MARGIN = 4;            // GTNH PanelBackdrop: recipebg.png has a 4 px transparent margin
 
     private static final Map<String, Entry> ENTRIES = new LinkedHashMap<>(16, 0.75f, true);
     private static final ArrayDeque<String> QUEUE = new ArrayDeque<>();
@@ -624,8 +626,8 @@ public final class PanelTextures {
     private static void drawBackdrop(GuiGraphicsExtractor g, int side) {
         int b = Math.min(BG_BORDER, side / 2);
         int[] dx = { 0, b, side - b, side };
-        int[] sx = { 0, BG_BORDER, BG_SRC_W - BG_BORDER, BG_SRC_W };
-        int[] sy = { 0, BG_BORDER, BG_SRC_H - BG_BORDER, BG_SRC_H };
+        int[] sx = { BG_MARGIN, BG_MARGIN + BG_BORDER, BG_MARGIN + BG_SRC_W - BG_BORDER, BG_MARGIN + BG_SRC_W };
+        int[] sy = { BG_MARGIN, BG_MARGIN + BG_BORDER, BG_MARGIN + BG_SRC_H - BG_BORDER, BG_MARGIN + BG_SRC_H };
         for (int ix = 0; ix < 3; ix++) {
             for (int iy = 0; iy < 3; iy++) {
                 PanelGpu.blit(g, BG, dx[ix], dx[iy], sx[ix], sy[iy], dx[ix + 1] - dx[ix],
