@@ -13,10 +13,24 @@ public final class NeiCompat {
     private NeiCompat() {}
 
     public static void init(boolean neiModLoaded) {
-        loaded = neiModLoaded;
+        loaded = neiModLoaded && hasApi();
+        if (neiModLoaded && !loaded) {
+            NEIRecipePanels.LOG.warn("NEI Recipe Panels: this NEI is too old for recipe panels' NEI features");
+        }
         if (loaded) {
             NeiBridge.init();
             NEIRecipePanels.LOG.info("NEI Recipe Panels: hooked into NEI Rewrite");
+        }
+    }
+
+    /** NEI Rewrite 1.4.2 as released has neither recipe buttons nor recipe drawings. */
+    private static boolean hasApi() {
+        try {
+            Class.forName("codechicken.nei.api.RecipeButton", false, NeiCompat.class.getClassLoader());
+            Class.forName("codechicken.nei.api.RecipeDrawing", false, NeiCompat.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
         }
     }
 
