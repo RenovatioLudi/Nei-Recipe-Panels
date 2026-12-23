@@ -39,6 +39,7 @@ public final class PanelClient {
     private static Consumer<Object> toServer = p -> {};
 
     private static boolean toldTooOld;
+    private static boolean serverHasMod;
 
     private PanelClient() {}
 
@@ -102,7 +103,13 @@ public final class PanelClient {
         };
     }
 
+    /** True once the server has sent its settings, which only a server with this mod does. */
+    public static boolean serverHasMod() {
+        return serverHasMod;
+    }
+
     public static void onSyncConfig(Packets.SyncConfig packet) {
+        serverHasMod = true;
         PanelConfig.Synced.apply(PanelConfig.PanelMode.fromOrdinal(packet.panelModeOrdinal()),
                 packet.consumeInCreative());
         // the server sends this on joining: the first moment there is a chat to write to
@@ -119,6 +126,7 @@ public final class PanelClient {
 
     public static void onDisconnect() {
         toldTooOld = false;
+        serverHasMod = false;
         if (NeiCompat.isLoaded()) PanelTextures.clear();
         MISSING_RECIPES.clear();
         if (NeiCompat.isLoaded()) NeiCompat.clearDrawings();

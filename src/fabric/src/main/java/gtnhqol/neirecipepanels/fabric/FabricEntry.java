@@ -136,7 +136,8 @@ public final class FabricEntry implements ModInitializer {
         });
 
         NEIRecipePanels.toPlayer = (player, packet) -> {
-            if (packet instanceof Packets.SyncConfig p && ServerPlayNetworking.canSend(player, Packets.SYNC_CONFIG)) {
+            // no canSend check: at join a 1.20.1 client has not listed its channels yet, and a client without the mod ignores this
+            if (packet instanceof Packets.SyncConfig p) {
                 FriendlyByteBuf buf = PacketByteBufs.create();
                 p.write(buf);
                 ServerPlayNetworking.send(player, Packets.SYNC_CONFIG, buf);

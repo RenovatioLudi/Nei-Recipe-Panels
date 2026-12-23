@@ -46,7 +46,8 @@ public final class NeiBridge {
         API.addRecipeButton(new RecipeButton() {
             @Override
             public boolean shows(RecipeInfo recipe) {
-                if (recipe == null || recipe.id() == null) return false;
+                // a server without the mod could not make the panel
+                if (recipe == null || recipe.id() == null || !PanelClient.serverHasMod()) return false;
                 Player player = Minecraft.getInstance().player;
                 return PanelClient.canImprint(player) || !PanelConfig.Client.buttonRequiresBlueprint;
             }
