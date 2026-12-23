@@ -62,6 +62,10 @@ configurations {
     runtimeClasspath.extendsFrom localRuntime
 }
 
+// Compile against the Mixin that writes @Redirect / @ModifyVariable "at" as one annotation. Newer ones write a list,
+// which NeoForge 26.1.2 before 26.1.2.114 cannot read.
+configurations.compileClasspath.resolutionStrategy.force 'net.fabricmc:sponge-mixin:0.15.4+mixin.0.8.7'
+
 dependencies {
     // NEI Rewrite, optional (see neiDevJar in ../build.gradle). Not bundled; the mod checks ModList before using it.
     compileOnly neiDevJar('neoforge')
