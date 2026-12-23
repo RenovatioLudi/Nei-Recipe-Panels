@@ -45,6 +45,10 @@ loom {
 }
 //#endif
 
+// Compile against the Mixin that writes @Redirect / @ModifyVariable "at" as one annotation. Newer ones write a list,
+// which Fabric Loader before 0.19.5 cannot read.
+configurations.compileClasspath.resolutionStrategy.force 'net.fabricmc:sponge-mixin:0.15.4+mixin.0.8.7'
+
 dependencies {
     //#if <=1.21.1
     minecraft "com.mojang:minecraft:${minecraft_version}"
