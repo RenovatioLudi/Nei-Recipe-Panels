@@ -15,6 +15,11 @@ import gtnhqol.neirecipepanels.recipe.RecipeSnapshot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+//#if >=26.1.2
+import net.minecraft.resources.Identifier;
+//#else
+import net.minecraft.resources.ResourceLocation;
+//#endif
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
@@ -25,6 +30,12 @@ import net.minecraft.world.item.ItemStack;
 public final class NeiBridge {
 
     private static boolean registered;
+
+    //#if >=26.1.2
+    private static final Identifier BUTTON_ICON = NEIRecipePanels.id("textures/gui/imprint_button.png");
+    //#else
+    private static final ResourceLocation BUTTON_ICON = NEIRecipePanels.id("textures/gui/imprint_button.png");
+    //#endif
 
     private NeiBridge() {}
 
@@ -45,6 +56,18 @@ public final class NeiBridge {
                 return new ItemStack(NEIRecipePanels.recipeBlueprintItem);
             }
 
+            // GTNH draws the whole 16x16 sheet at 8x8 in NEI's button label colour (GuiRecipePanelButton.java:56-76).
+            @Override
+            public RecipeButton.Texture texture(RecipeInfo recipe, boolean hovered) {
+                int color = !enabled(recipe) ? 0xFFA0A0A0 : hovered ? 0xFFFFFFA0 : 0xFFE0E0E0;
+                return new RecipeButton.Texture(BUTTON_ICON, 0, 0, 16, 16, 16, 16, color);
+            }
+
+            @Override
+            public boolean enabled(RecipeInfo recipe) {
+                return recipe != null && !recipe.outputs().isEmpty() && PanelClient.canImprint(Minecraft.getInstance().player);
+            }
+
             @Override
             public List<Component> tooltip(RecipeInfo recipe) {
                 if (recipe == null || recipe.outputs().isEmpty()) {
@@ -60,11 +83,7 @@ public final class NeiBridge {
             @Override
             public void onClick(RecipeInfo recipe, int mouseButton) {
                 if (mouseButton != 0) return;
-                Player player = Minecraft.getInstance().player;
-                if (!PanelClient.canImprint(player)) {
-                    PanelClient.chat("neirecipepanels.chat.needBlueprint");
-                    return;
-                }
+                if (!enabled(recipe)) return;
                 imprintRecipe(recipe);
             }
         });
