@@ -180,18 +180,11 @@ public final class NeiBridge {
         return API.getHovered().stack();
     }
 
-    /** NEI has no call for "is typing" yet, so ask its text fields; anything it no longer has counts as no. */
-    public static boolean takesKeys(net.minecraft.client.gui.screens.Screen screen) {
-        if (API.isWindowOpen()) return true;
+    /** True while one of NEI's text fields or windows has the keyboard. */
+    public static boolean takesKeys() {
         try {
-            Object search = neiField("searchBox");
-            if (search instanceof net.minecraft.client.gui.components.EditBox box && box.isFocused()) return true;
-            for (String name : new String[] {"overlay", "tree"}) {
-                Object window = neiWindow(name, screen);
-                if (window != null && (boolean) call(window, "searchFocused")) return true;
-            }
-            return false;
-        } catch (ReflectiveOperationException | RuntimeException e) {
+            return API.isWindowOpen() || API.isTyping();
+        } catch (NoSuchMethodError e) { // a NEI build without the call
             return false;
         }
     }
