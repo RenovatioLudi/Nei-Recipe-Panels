@@ -259,7 +259,7 @@ public final class PanelClient {
         boolean recipe = isNeiKey("key.notenoughitems.recipe", InputConstants.KEY_R, keyCode, scanCode);
         boolean usage = isNeiKey("key.notenoughitems.usage", InputConstants.KEY_U, keyCode, scanCode);
         //#endif
-        if (recipe == usage || NeiCompat.takesKeys(screen)) return false;
+        if (recipe == usage || NeiCompat.takesKeys()) return false;
 
         ItemStack stack = NeiCompat.hoveredStack();
         if (stack.isEmpty() && !NeiCompat.coversMouse(screen)) {

@@ -52,8 +52,8 @@ public final class NeiCompat {
     }
 
     /** True while one of NEI's text boxes or windows has the keyboard. */
-    public static boolean takesKeys(net.minecraft.client.gui.screens.Screen screen) {
-        return loaded && NeiBridge.takesKeys(screen);
+    public static boolean takesKeys() {
+        return loaded && NeiBridge.takesKeys();
     }
 
     /** True when one of NEI's windows lies over the mouse, so the container's slot there cannot be seen. */
