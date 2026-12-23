@@ -179,21 +179,53 @@ public final class NeiBridge {
         return API.getHovered().stack();
     }
 
-    /** NEI has no call for "is typing" yet, so ask its two search fields; anything it no longer has counts as no. */
+    /** NEI has no call for "is typing" yet, so ask its text fields; anything it no longer has counts as no. */
     public static boolean takesKeys(net.minecraft.client.gui.screens.Screen screen) {
         if (API.isWindowOpen()) return true;
         try {
-            Class<?> events = Class.forName("codechicken.nei.client.NEIClientEvents");
-            java.lang.reflect.Field search = events.getDeclaredField("searchBox");
-            search.setAccessible(true);
-            if (search.get(null) instanceof net.minecraft.client.gui.components.EditBox box && box.isFocused()) return true;
-            java.lang.reflect.Field overlayField = events.getDeclaredField("overlay");
-            overlayField.setAccessible(true);
-            Object overlay = overlayField.get(null);
-            return overlay != null && (boolean) overlay.getClass().getMethod("searchFocused").invoke(overlay);
+            Object search = neiField("searchBox");
+            if (search instanceof net.minecraft.client.gui.components.EditBox box && box.isFocused()) return true;
+            for (String name : new String[] {"overlay", "tree"}) {
+                Object window = neiWindow(name, screen);
+                if (window != null && (boolean) window.getClass().getMethod("searchFocused").invoke(window)) return true;
+            }
+            return false;
         } catch (ReflectiveOperationException | RuntimeException e) {
             return false;
         }
+    }
+
+    /** True when NEI's recipe window (where the mouse is) or crafting tree (all of it) lies over the container. */
+    public static boolean coversMouse(net.minecraft.client.gui.screens.Screen screen) {
+        try {
+            if (neiWindow("tree", screen) != null) return true;
+            Object recipes = neiWindow("overlay", screen);
+            if (recipes == null) return false;
+            Minecraft mc = Minecraft.getInstance();
+            //#if >=26.4
+            double x = mc.mouseHandler.getScaledXPos(mc.getWindow());
+            double y = mc.mouseHandler.getScaledYPos(mc.getWindow());
+            //#else
+            double x = mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / mc.getWindow().getScreenWidth();
+            double y = mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / mc.getWindow().getScreenHeight();
+            //#endif
+            return (boolean) recipes.getClass().getMethod("contains", double.class, double.class).invoke(recipes, x, y);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static Object neiField(String name) throws ReflectiveOperationException {
+        java.lang.reflect.Field field = Class.forName("codechicken.nei.client.NEIClientEvents").getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(null);
+    }
+
+    /** NEI's window of that name when it belongs to this screen, or null. */
+    private static Object neiWindow(String name, net.minecraft.client.gui.screens.Screen screen)
+            throws ReflectiveOperationException {
+        Object window = neiField(name);
+        return window != null && window.getClass().getMethod("screen").invoke(window) == screen ? window : null;
     }
 
     private static final java.util.Map<String, RecipeDrawing> DRAWINGS = new java.util.LinkedHashMap<>(16, 0.75f, true) {
