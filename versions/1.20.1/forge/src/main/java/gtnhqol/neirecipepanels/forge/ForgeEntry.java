@@ -56,6 +56,8 @@ public final class ForgeEntry {
                     .strength(0.3f)
                     .sound(SoundType.WOOD)
                     .noOcclusion()
+                    // GTNH Material.wood: water and lava do not wash the panel off
+                    .forceSolidOn()
                     .noCollission();
             NEIRecipePanels.recipePanelBlock = new RecipePanelBlock(props);
             helper.register(NEIRecipePanels.id("recipe_panel"), NEIRecipePanels.recipePanelBlock);

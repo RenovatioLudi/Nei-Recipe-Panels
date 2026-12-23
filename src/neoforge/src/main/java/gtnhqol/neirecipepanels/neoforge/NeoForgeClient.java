@@ -39,7 +39,9 @@ public final class NeoForgeClient {
         event.enqueueWork(() -> PanelClient.init(
                 ModList.get().isLoaded("notenoughitems"),
                 packet -> {
-                    if (packet instanceof CustomPacketPayload payload) {
+                    // a server without the mod has no channel for it
+                    var connection = net.minecraft.client.Minecraft.getInstance().getConnection();
+                    if (packet instanceof CustomPacketPayload payload && connection != null && connection.hasChannel(payload.type())) {
                         //#if >=26.1.2
                         ClientPacketDistributor.sendToServer(payload);
                         //#else

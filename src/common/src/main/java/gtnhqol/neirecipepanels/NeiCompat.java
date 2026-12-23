@@ -44,6 +44,16 @@ public final class NeiCompat {
         return key == null ? "" : key;
     }
 
+    /** True while one of NEI's text boxes or windows has the keyboard. */
+    public static boolean takesKeys(net.minecraft.client.gui.screens.Screen screen) {
+        return loaded && NeiBridge.takesKeys(screen);
+    }
+
+    /** The stack under the mouse in NEI's own panels and recipe window, or empty. */
+    public static net.minecraft.world.item.ItemStack hoveredStack() {
+        return loaded ? NeiBridge.hoveredStack() : net.minecraft.world.item.ItemStack.EMPTY;
+    }
+
     public static void clearDrawings() {
         if (loaded) NeiBridge.clearDrawings();
     }

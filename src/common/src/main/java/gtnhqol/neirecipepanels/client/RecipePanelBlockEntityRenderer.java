@@ -152,7 +152,8 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
             state.drawn = PanelTextures.get(snapshot, settings);
             if (state.drawn == null) {
                 state.showStatus = true;
-                state.statusKey = PanelTextures.failed(snapshot, settings) ? "neirecipepanels.render.failed"
+                state.statusKey = PanelTextures.full(snapshot, settings) ? "neirecipepanels.render.capacity"
+                        : PanelTextures.failed(snapshot, settings) ? "neirecipepanels.render.failed"
                         : "neirecipepanels.render.loading";
                 state.layout = PanelLayout.compute(null, settings);
                 return;
@@ -353,7 +354,8 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
             drawn = PanelTextures.get(snapshot, settings);
             if (drawn == null) {
                 showStatus = true;
-                statusKey = PanelTextures.failed(snapshot, settings) ? "neirecipepanels.render.failed"
+                statusKey = PanelTextures.full(snapshot, settings) ? "neirecipepanels.render.capacity"
+                        : PanelTextures.failed(snapshot, settings) ? "neirecipepanels.render.failed"
                         : "neirecipepanels.render.loading";
             }
         }

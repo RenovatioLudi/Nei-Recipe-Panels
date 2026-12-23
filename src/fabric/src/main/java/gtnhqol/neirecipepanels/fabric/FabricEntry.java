@@ -58,6 +58,8 @@ public final class FabricEntry implements ModInitializer {
 .sound(BlockSoundSets.WOOD)
 //#endif
                 .noOcclusion()
+                    // GTNH Material.wood: water and lava do not wash the panel off
+                    .forceSolidOn()
                 //#if >=26.1.2
                 .noCollision()
                 .setId(ResourceKey.create(Registries.BLOCK, NEIRecipePanels.id("recipe_panel")));

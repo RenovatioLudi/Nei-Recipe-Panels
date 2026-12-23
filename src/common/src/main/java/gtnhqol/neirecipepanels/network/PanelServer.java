@@ -1,6 +1,7 @@
 package gtnhqol.neirecipepanels.network;
 
 import gtnhqol.neirecipepanels.NEIRecipePanels;
+import gtnhqol.neirecipepanels.block.RecipePanelBlock;
 import gtnhqol.neirecipepanels.block.RecipePanelBlockEntity;
 import gtnhqol.neirecipepanels.config.PanelConfig;
 import gtnhqol.neirecipepanels.config.PanelSettings;
@@ -83,6 +84,8 @@ public final class PanelServer {
         if (!(distSq <= MAX_CONFIG_DISTANCE_SQ)) return;
         if (!level.getBlockState(pos).is(NEIRecipePanels.recipePanelBlock)) return;
         if (!level.mayInteract(player, pos)) return;
+        // GTNH canPlayerEdit (ConfigurePanelMessage.java:123): adventure mode may not rename a panel
+        if (!player.mayUseItemAt(pos, level.getBlockState(pos).getValue(RecipePanelBlock.FACING), player.getMainHandItem())) return;
 
         BlockEntity be = level.getBlockEntity(pos);
         if (!(be instanceof RecipePanelBlockEntity panel)) return;

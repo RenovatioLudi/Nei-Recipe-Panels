@@ -135,6 +135,11 @@ public final class PanelTextures {
         return e != null && e.failed;
     }
 
+    /** True when this panel has no picture because {@link #MAX_PANELS} others have one. */
+    public static boolean full(RecipeSnapshot snapshot, PanelSettings settings) {
+        return ENTRIES.size() >= MAX_PANELS && !ENTRIES.containsKey(key(snapshot, settings));
+    }
+
     private static String key(RecipeSnapshot snapshot, PanelSettings settings) {
         return snapshot.recipeId() + "#" + java.util.Arrays.toString(snapshot.selection()) + "#" + settings.customName
                 + "#" + settings.transparent + "#" + PanelConfig.Client.supersample;
@@ -145,7 +150,7 @@ public final class PanelTextures {
         String key = key(snapshot, settings);
         Entry e = ENTRIES.get(key);
         if (e == null) {
-            if (ENTRIES.size() >= MAX_PANELS) evictOldest();
+            if (ENTRIES.size() >= MAX_PANELS) return null;
             e = new Entry(key, snapshot, settings);
             ENTRIES.put(key, e);
             QUEUE.add(key);
@@ -218,14 +223,6 @@ public final class PanelTextures {
         for (Entry e : ENTRIES.values()) release(e);
         ENTRIES.clear();
         QUEUE.clear();
-    }
-
-    private static void evictOldest() {
-        Iterator<Entry> it = ENTRIES.values().iterator();
-        if (it.hasNext()) {
-            release(it.next());
-            it.remove();
-        }
     }
 
     private static void release(Entry e) {
@@ -458,6 +455,11 @@ public final class PanelTextures {
         return e != null && e.failed;
     }
 
+    /** True when this panel has no picture because {@link #MAX_PANELS} others have one. */
+    public static boolean full(RecipeSnapshot snapshot, PanelSettings settings) {
+        return ENTRIES.size() >= MAX_PANELS && !ENTRIES.containsKey(key(snapshot, settings));
+    }
+
     private static String key(RecipeSnapshot snapshot, PanelSettings settings) {
         return snapshot.recipeId() + "#" + Arrays.toString(snapshot.selection()) + "#" + settings.customName
                 + "#" + settings.transparent + "#" + PanelConfig.Client.supersample;
@@ -467,7 +469,7 @@ public final class PanelTextures {
         String key = key(snapshot, settings);
         Entry e = ENTRIES.get(key);
         if (e == null) {
-            if (ENTRIES.size() >= MAX_PANELS) evictOldest();
+            if (ENTRIES.size() >= MAX_PANELS) return null;
             e = new Entry(key, snapshot, settings);
             ENTRIES.put(key, e);
             QUEUE.add(key);
@@ -542,14 +544,6 @@ public final class PanelTextures {
             renderer.close();
             renderer = null;
             state = null;
-        }
-    }
-
-    private static void evictOldest() {
-        Iterator<Entry> it = ENTRIES.values().iterator();
-        if (it.hasNext()) {
-            release(it.next());
-            it.remove();
         }
     }
 
