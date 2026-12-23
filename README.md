@@ -15,7 +15,7 @@ A client-and-server quality of life mod ported from [GTNewHorizons/Nei-Recipe-Pa
 The in-game test script (imprinting with the Panel button, hanging panels on every face, the settings screen, breaking, item animation, the Shift icon, the recipe and usage keys over a panel item, water next to a panel) passes with NEI Rewrite on 1.20.1, 1.21.1, 26.1.2, 26.2, 26.3 and 26.4, on both loaders of each. Screenshots of a hung panel match GTNH's in all of them at GUI scales 2 and 3.
 
 ## Known differences from GTNH
-- The recipe screen button, the panel's recipe and the background behind it need a NEI Rewrite newer than the released 1.4.2. With 1.4.2 the game runs, but recipes can't be imprinted.
+- The recipe screen button, the panel's recipe and the background behind it need a NEI Rewrite newer than the released 1.4.2. With 1.4.2 the game runs, but recipes can't be imprinted, and the mod says so in chat when you join a world.
 - Without NEI Rewrite, a panel shows a simpler layout of slots, arrow and counts drawn by this mod.
 - `recipe.registerBlueprintRecipe=false` does not remove the blueprint recipe yet.
 

@@ -38,6 +38,8 @@ public final class PanelClient {
     private static final Set<String> MISSING_RECIPES = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private static Consumer<Object> toServer = p -> {};
 
+    private static boolean toldTooOld;
+
     private PanelClient() {}
 
     public static void init(boolean neiLoaded, Consumer<Object> packetSender) {
@@ -55,7 +57,7 @@ public final class PanelClient {
             public void openPanelRecipe(CompoundTag snapshot, boolean usage) {
                 if (snapshot == null) return;
                 if (!NeiCompat.isLoaded()) {
-                    chat("neirecipepanels.recipe.unsupported");
+                    chat(NeiCompat.isTooOld() ? "neirecipepanels.nei.tooOld" : "neirecipepanels.recipe.unsupported");
                     return;
                 }
                 NeiCompat.openPanelRecipe(snapshot, usage);
@@ -103,6 +105,11 @@ public final class PanelClient {
     public static void onSyncConfig(Packets.SyncConfig packet) {
         PanelConfig.Synced.apply(PanelConfig.PanelMode.fromOrdinal(packet.panelModeOrdinal()),
                 packet.consumeInCreative());
+        // the server sends this on joining: the first moment there is a chat to write to
+        if (NeiCompat.isTooOld() && !toldTooOld) {
+            toldTooOld = true;
+            chat("neirecipepanels.nei.tooOld");
+        }
     }
 
     /** Client tick: draws queued panel pictures (1.20.1 and 1.21.1). */
@@ -111,6 +118,7 @@ public final class PanelClient {
     }
 
     public static void onDisconnect() {
+        toldTooOld = false;
         if (NeiCompat.isLoaded()) PanelTextures.clear();
         MISSING_RECIPES.clear();
         if (NeiCompat.isLoaded()) NeiCompat.clearDrawings();
