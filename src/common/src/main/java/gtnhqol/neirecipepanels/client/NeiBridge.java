@@ -187,7 +187,7 @@ public final class NeiBridge {
             if (search instanceof net.minecraft.client.gui.components.EditBox box && box.isFocused()) return true;
             for (String name : new String[] {"overlay", "tree"}) {
                 Object window = neiWindow(name, screen);
-                if (window != null && (boolean) window.getClass().getMethod("searchFocused").invoke(window)) return true;
+                if (window != null && (boolean) call(window, "searchFocused")) return true;
             }
             return false;
         } catch (ReflectiveOperationException | RuntimeException e) {
@@ -225,7 +225,14 @@ public final class NeiBridge {
     private static Object neiWindow(String name, net.minecraft.client.gui.screens.Screen screen)
             throws ReflectiveOperationException {
         Object window = neiField(name);
-        return window != null && window.getClass().getMethod("screen").invoke(window) == screen ? window : null;
+        return window != null && call(window, "screen") == screen ? window : null;
+    }
+
+    /** Calls one of a NEI window's no-argument methods; the crafting tree's are not public. */
+    private static Object call(Object window, String method) throws ReflectiveOperationException {
+        java.lang.reflect.Method m = window.getClass().getDeclaredMethod(method);
+        m.setAccessible(true);
+        return m.invoke(window);
     }
 
     private static final java.util.Map<String, RecipeDrawing> DRAWINGS = new java.util.LinkedHashMap<>(16, 0.75f, true) {
