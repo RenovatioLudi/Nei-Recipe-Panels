@@ -56,11 +56,11 @@ public final class NeiBridge {
                 return new ItemStack(NEIRecipePanels.recipeBlueprintItem);
             }
 
-            // GTNH draws the whole 16x16 sheet at 8x8 in NEI's button label colour (GuiRecipePanelButton.java:56-76).
+            // GTNH draws the whole 16x16 file at 8x8 (the short constructor does that) in NEI's button label colour (GuiRecipePanelButton.java:56-76).
             @Override
             public RecipeButton.Texture texture(RecipeInfo recipe, boolean hovered) {
                 int color = !enabled(recipe) ? 0xFFA0A0A0 : hovered ? 0xFFFFFFA0 : 0xFFE0E0E0;
-                return new RecipeButton.Texture(BUTTON_ICON, 0, 0, 16, 16, 16, 16, color);
+                return new RecipeButton.Texture(BUTTON_ICON, color);
             }
 
             @Override
