@@ -189,44 +189,21 @@ public final class NeiBridge {
         }
     }
 
-    /** True when NEI's recipe window (where the mouse is) or crafting tree (all of it) lies over the container. */
-    public static boolean coversMouse(net.minecraft.client.gui.screens.Screen screen) {
-        try {
-            if (neiWindow("tree", screen) != null) return true;
-            Object recipes = neiWindow("overlay", screen);
-            if (recipes == null) return false;
-            Minecraft mc = Minecraft.getInstance();
-            //#if >=26.4
-            double x = mc.mouseHandler.getScaledXPos(mc.getWindow());
-            double y = mc.mouseHandler.getScaledYPos(mc.getWindow());
-            //#else
-            double x = mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / mc.getWindow().getScreenWidth();
-            double y = mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / mc.getWindow().getScreenHeight();
-            //#endif
-            return (boolean) recipes.getClass().getMethod("contains", double.class, double.class).invoke(recipes, x, y);
-        } catch (ReflectiveOperationException | RuntimeException e) {
+    /** True when NEI draws a window, panel or button of its own over the mouse, so no container slot can be seen there. */
+    public static boolean coversMouse() {
+        Minecraft mc = Minecraft.getInstance();
+        //#if >=26.4
+        double x = mc.mouseHandler.getScaledXPos(mc.getWindow());
+        double y = mc.mouseHandler.getScaledYPos(mc.getWindow());
+        //#else
+        double x = mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / mc.getWindow().getScreenWidth();
+        double y = mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / mc.getWindow().getScreenHeight();
+        //#endif
+        try { // looked up by name: NEI builds before 1.5.0 lack it
+            return (boolean) API.class.getMethod("coversPoint", double.class, double.class).invoke(null, x, y);
+        } catch (ReflectiveOperationException e) {
             return false;
         }
-    }
-
-    private static Object neiField(String name) throws ReflectiveOperationException {
-        java.lang.reflect.Field field = Class.forName("codechicken.nei.client.NEIClientEvents").getDeclaredField(name);
-        field.setAccessible(true);
-        return field.get(null);
-    }
-
-    /** NEI's window of that name when it belongs to this screen, or null. */
-    private static Object neiWindow(String name, net.minecraft.client.gui.screens.Screen screen)
-            throws ReflectiveOperationException {
-        Object window = neiField(name);
-        return window != null && call(window, "screen") == screen ? window : null;
-    }
-
-    /** Calls one of a NEI window's no-argument methods; the crafting tree's are not public. */
-    private static Object call(Object window, String method) throws ReflectiveOperationException {
-        java.lang.reflect.Method m = window.getClass().getDeclaredMethod(method);
-        m.setAccessible(true);
-        return m.invoke(window);
     }
 
     private static final java.util.Map<String, RecipeDrawing> DRAWINGS = new java.util.LinkedHashMap<>(16, 0.75f, true) {

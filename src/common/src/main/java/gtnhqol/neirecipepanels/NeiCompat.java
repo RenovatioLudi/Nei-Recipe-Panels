@@ -57,8 +57,8 @@ public final class NeiCompat {
     }
 
     /** True when one of NEI's windows lies over the mouse, so the container's slot there cannot be seen. */
-    public static boolean coversMouse(net.minecraft.client.gui.screens.Screen screen) {
-        return loaded && NeiBridge.coversMouse(screen);
+    public static boolean coversMouse() {
+        return loaded && NeiBridge.coversMouse();
     }
 
     /** The stack under the mouse in NEI's own panels and recipe window, or empty. */
