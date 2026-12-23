@@ -30,6 +30,11 @@ public final class RecipeSnapshot {
     private static final int MAX_ITEM_ID = 256;
     private static final int MAX_CATALYSTS = 4;
 
+    //#if >=1.21.1
+    /** Set by the client: item data (potions, enchantments) is read and written with the world's registries. */
+    public static java.util.function.Supplier<net.minecraft.core.HolderLookup.Provider> registries = () -> null;
+    //#endif
+
     private final CompoundTag document;
     private final String recipeId;
     private final String type;
@@ -155,7 +160,20 @@ public final class RecipeSnapshot {
         if (stack == null || stack.isEmpty()) return null;
         String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         int count = Math.max(1, stack.getCount());
-        return new SlotEntry(itemId, count, consumed, chance, altIndex);
+        return new SlotEntry(itemId, count, consumed, chance, altIndex, dataOf(stack));
+    }
+
+    /** The stack's own data, which GTNH keeps too (StackIdentity.java:34-42): potion, enchantments, fireworks, names. */
+    private static CompoundTag dataOf(ItemStack stack) {
+        //#if >=1.21.1
+        net.minecraft.core.HolderLookup.Provider lookup = registries.get();
+        if (lookup == null || stack.getComponentsPatch().isEmpty()) return null;
+        return net.minecraft.core.component.DataComponentPatch.CODEC
+                .encodeStart(lookup.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), stack.getComponentsPatch())
+                .result().map(t -> t instanceof CompoundTag c ? c : null).orElse(null);
+        //#else
+        return stack.getTag() == null ? null : stack.getTag().copy();
+        //#endif
     }
 
     public static ItemStack resolveStack(SlotEntry entry) {
@@ -174,7 +192,20 @@ public final class RecipeSnapshot {
         Item item = BuiltInRegistries.ITEM.get(key);
         //#endif
         if (item == Items.AIR) return ItemStack.EMPTY;
-        return new ItemStack(item, Math.max(1, entry.count()));
+        ItemStack stack = new ItemStack(item, Math.max(1, entry.count()));
+        if (entry.data() != null) {
+            //#if >=1.21.1
+            net.minecraft.core.HolderLookup.Provider lookup = registries.get();
+            if (lookup != null) {
+                net.minecraft.core.component.DataComponentPatch.CODEC
+                        .parse(lookup.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), entry.data())
+                        .result().ifPresent(stack::applyComponents);
+            }
+            //#else
+            stack.setTag(entry.data().copy());
+            //#endif
+        }
+        return stack;
     }
 
     private static List<SlotEntry> readSlots(CompoundTag parent, String key, int maxCount) {
@@ -217,7 +248,7 @@ public final class RecipeSnapshot {
         return document.hashCode();
     }
 
-    public record SlotEntry(String itemId, int count, boolean consumed, float chance, int altIndex) {
+    public record SlotEntry(String itemId, int count, boolean consumed, float chance, int altIndex, CompoundTag data) {
 
         public boolean isChanced() {
             return Float.isNaN(chance) || chance < 1.0f;
@@ -231,6 +262,7 @@ public final class RecipeSnapshot {
             if (Float.isNaN(chance)) tag.putFloat("ch", -1.0f);
             else if (chance < 1.0f && chance >= 0.0f) tag.putFloat("ch", chance);
             if (altIndex > 0) tag.putInt("alt", altIndex);
+            if (data != null) tag.put("tag", data.copy());
             return tag;
         }
 
@@ -244,7 +276,8 @@ public final class RecipeSnapshot {
             float rawChance = NbtUtil.getFloat(tag, "ch", 1.0f);
             float chance = rawChance < 0.0f ? Float.NaN : Math.min(1.0f, rawChance);
             int alt = Math.max(0, NbtUtil.getInt(tag, "alt", 0));
-            return new SlotEntry(id, count, consumed, chance, alt);
+            CompoundTag data = tag.get("tag") instanceof CompoundTag c ? c : null;
+            return new SlotEntry(id, count, consumed, chance, alt, data);
         }
     }
 }

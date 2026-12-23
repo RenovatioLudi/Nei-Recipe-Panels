@@ -137,6 +137,12 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
             state.layout = PanelLayout.compute(null, settings);
             return;
         }
+        if (NEIRecipePanels.client.isNeiLoaded() && PanelTextures.full(snapshot, settings)) {
+            state.showStatus = true;
+            state.statusKey = "neirecipepanels.render.capacity";
+            state.layout = PanelLayout.compute(null, settings);
+            return;
+        }
         String nei = NEIRecipePanels.client.statusKey(snapshot);
         if (nei.equals("neirecipepanels.recipe.missing") || nei.equals("neirecipepanels.recipe.loading")) {
             state.showStatus = true;
@@ -343,6 +349,9 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         if (snapshot == null) {
             showStatus = true;
             statusKey = "neirecipepanels.recipe.invalid";
+        } else if (NEIRecipePanels.client.isNeiLoaded() && PanelTextures.full(snapshot, settings)) {
+            showStatus = true;
+            statusKey = "neirecipepanels.render.capacity";
         } else if (isHidden(NEIRecipePanels.client.statusKey(snapshot))) {
             showStatus = true;
             statusKey = NEIRecipePanels.client.statusKey(snapshot);

@@ -15,7 +15,6 @@ import gtnhqol.neirecipepanels.network.Packets;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.Minecraft;
 import gtnhqol.neirecipepanels.block.RecipePanelBlock;
-import gtnhqol.neirecipepanels.block.RecipePanelBlockEntity;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
@@ -43,6 +42,12 @@ public final class PanelClient {
 
     public static void init(boolean neiLoaded, Consumer<Object> packetSender) {
         toServer = packetSender != null ? packetSender : p -> {};
+        //#if >=1.21.1
+        gtnhqol.neirecipepanels.recipe.RecipeSnapshot.registries = () -> {
+            Level level = Minecraft.getInstance().level;
+            return level == null ? null : level.registryAccess();
+        };
+        //#endif
         NeiCompat.init(neiLoaded);
 
         NEIRecipePanels.client = new NEIRecipePanels.ClientHooks() {
@@ -200,14 +205,14 @@ public final class PanelClient {
     //#if >=26.1.2
     private static boolean isNeiKey(String name, int fallback, net.minecraft.client.input.KeyEvent key) {
         for (net.minecraft.client.KeyMapping mapping : Minecraft.getInstance().options.keyMappings) {
-            if (mapping.getName().equals(name)) return mapping.matches(key);
+            if (mapping.getName().equals(name) && !mapping.isUnbound()) return mapping.matches(key);
         }
         return key.key() == fallback;
     }
     //#else
     private static boolean isNeiKey(String name, int fallback, int keyCode, int scanCode) {
         for (net.minecraft.client.KeyMapping mapping : Minecraft.getInstance().options.keyMappings) {
-            if (mapping.getName().equals(name)) return mapping.matches(keyCode, scanCode);
+            if (mapping.getName().equals(name) && !mapping.isUnbound()) return mapping.matches(keyCode, scanCode);
         }
         return keyCode == fallback;
     }
@@ -241,7 +246,7 @@ public final class PanelClient {
         if (recipe == usage || NeiCompat.takesKeys(screen)) return false;
 
         ItemStack stack = NeiCompat.hoveredStack();
-        if (stack.isEmpty()) {
+        if (stack.isEmpty() && !NeiCompat.coversMouse(screen)) {
             //#if >=26.4
             var widget = ((ContainerScreenAccessor) container).neirecipepanels$hoveredWidget();
             Slot slot = widget == null ? null : widget.slot();
