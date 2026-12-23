@@ -8,7 +8,7 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="${mod_authors}"
 description='''
-A client-side quality of life mod ported from GT New Horizons.
+A client-and-server quality of life mod ported from GT New Horizons.
 '''
 
 [[dependencies.${mod_id}]]

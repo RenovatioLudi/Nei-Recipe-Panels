@@ -4,8 +4,9 @@
   "package": "gtnhqol.neirecipepanels.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "ContainerScreenMixin",
-    "ItemIconMixin"
+    "ContainerScreenAccessor",
+    "ItemIconMixin",
+    "KeyboardHandlerMixin"
   ],
   "injectors": {
     "defaultRequire": 0

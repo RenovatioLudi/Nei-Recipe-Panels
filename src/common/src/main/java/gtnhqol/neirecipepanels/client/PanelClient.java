@@ -10,7 +10,9 @@ import gtnhqol.neirecipepanels.NeiCompat;
 import gtnhqol.neirecipepanels.block.RecipePanelBlockEntity;
 import gtnhqol.neirecipepanels.config.PanelConfig;
 import gtnhqol.neirecipepanels.item.RecipePanelItem;
+import gtnhqol.neirecipepanels.mixin.ContainerScreenAccessor;
 import gtnhqol.neirecipepanels.network.Packets;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.Minecraft;
 import gtnhqol.neirecipepanels.block.RecipePanelBlock;
 import gtnhqol.neirecipepanels.block.RecipePanelBlockEntity;
@@ -173,6 +175,8 @@ public final class PanelClient {
 
     /** Set by the smoke test, which cannot hold a real key down. */
     public static boolean testShift;
+    /** How often a result was drawn in a panel's place; the smoke test reads it. */
+    public static int iconSwaps;
 
     /** The stack a GUI should draw for {@code stack}: GTNH shows an imprinted panel's result while Shift is held. */
     public static ItemStack guiIcon(ItemStack stack) {
@@ -187,7 +191,9 @@ public final class PanelClient {
         //#endif
         if (!shown) return stack;
         ItemStack result = RecipePanelItem.getResult(stack);
-        return result == null || result.isEmpty() ? stack : result;
+        if (result == null || result.isEmpty()) return stack;
+        iconSwaps++;
+        return result;
     }
 
     /** True when the press matches NEI's own binding of that name, or {@code fallback} when NEI registers none. */
@@ -208,15 +214,22 @@ public final class PanelClient {
     //#endif
 
     /**
-     * Press R or U over an imprinted Recipe Panel item in any container screen to open its encoded recipe or result uses.
+     * A key pressed while a container screen is open. True when it was NEI's recipe or usage key over an imprinted panel
+     * (a slot of the container or a panel shown by NEI), which opens the panel's recipe or its result's uses.
      */
-    public static boolean handleContainerKey(AbstractContainerScreen<?> screen, Slot hoveredSlot,
-            //#if >=26.1.2
-            net.minecraft.client.input.KeyEvent key) {
-            //#else
-            int keyCode, int scanCode) {
-            //#endif
-        if (hoveredSlot == null || !hoveredSlot.hasItem() || !NeiCompat.isLoaded()) return false;
+    //#if >=26.1.2
+    public static boolean handleScreenKey(net.minecraft.client.input.KeyEvent key) {
+    //#else
+    public static boolean handleScreenKey(int keyCode, int scanCode) {
+    //#endif
+        if (!NeiCompat.isLoaded()) return false;
+        Minecraft mc = Minecraft.getInstance();
+        //#if >=26.2
+        Screen screen = mc.gui.screen();
+        //#else
+        Screen screen = mc.screen;
+        //#endif
+        if (!(screen instanceof AbstractContainerScreen<?> container)) return false;
         if (screen.getFocused() instanceof net.minecraft.client.gui.components.EditBox box && box.isFocused()) return false;
         //#if >=26.1.2
         boolean recipe = isNeiKey("key.notenoughitems.recipe", InputConstants.KEY_R, key);
@@ -225,9 +238,18 @@ public final class PanelClient {
         boolean recipe = isNeiKey("key.notenoughitems.recipe", InputConstants.KEY_R, keyCode, scanCode);
         boolean usage = isNeiKey("key.notenoughitems.usage", InputConstants.KEY_U, keyCode, scanCode);
         //#endif
-        if (recipe == usage) return false;
+        if (recipe == usage || NeiCompat.takesKeys(screen)) return false;
 
-        ItemStack stack = hoveredSlot.getItem();
+        ItemStack stack = NeiCompat.hoveredStack();
+        if (stack.isEmpty()) {
+            //#if >=26.4
+            var widget = ((ContainerScreenAccessor) container).neirecipepanels$hoveredWidget();
+            Slot slot = widget == null ? null : widget.slot();
+            //#else
+            Slot slot = ((ContainerScreenAccessor) container).neirecipepanels$hoveredSlot();
+            //#endif
+            if (slot != null) stack = slot.getItem();
+        }
         if (!stack.is(NEIRecipePanels.recipePanelItem)) return false;
         CompoundTag snapshot = RecipePanelItem.getSnapshot(stack);
         if (snapshot == null) return false;

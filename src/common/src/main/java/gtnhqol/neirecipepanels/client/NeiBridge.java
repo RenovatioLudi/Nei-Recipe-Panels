@@ -151,16 +151,19 @@ public final class NeiBridge {
             PanelClient.chat("neirecipepanels.recipe.invalid");
             return false;
         }
-        if (usage) {
-            ItemStack result = snapshot.firstOutputStack();
-            return !result.isEmpty() && API.openUsages(result);
-        }
         RecipeId id = RecipeId.parse(snapshot.recipeId());
         if (id == null) {
             PanelClient.chat("neirecipepanels.recipe.invalid");
             return false;
         }
-        boolean opened = API.openRecipe(id);
+        // GTNH resolves the recipe first for both keys and says why when it cannot (PanelRecipeOpener.java).
+        boolean opened;
+        if (usage) {
+            ItemStack result = snapshot.firstOutputStack();
+            opened = API.findRecipe(id).isPresent() && !result.isEmpty() && API.openUsages(result);
+        } else {
+            opened = API.openRecipe(id);
+        }
         if (opened) {
             PanelClient.clearMissing(snapshot.recipeId());
             return true;
@@ -170,6 +173,27 @@ public final class NeiBridge {
         if (status.equals("neirecipepanels.recipe.missing")) PanelClient.markMissing(snapshot.recipeId());
         PanelClient.chat(status);
         return false;
+    }
+
+    public static ItemStack hoveredStack() {
+        return API.getHovered().stack();
+    }
+
+    /** NEI has no call for "is typing" yet, so ask its two search fields; anything it no longer has counts as no. */
+    public static boolean takesKeys(net.minecraft.client.gui.screens.Screen screen) {
+        if (API.isWindowOpen()) return true;
+        try {
+            Class<?> events = Class.forName("codechicken.nei.client.NEIClientEvents");
+            java.lang.reflect.Field search = events.getDeclaredField("searchBox");
+            search.setAccessible(true);
+            if (search.get(null) instanceof net.minecraft.client.gui.components.EditBox box && box.isFocused()) return true;
+            java.lang.reflect.Field overlayField = events.getDeclaredField("overlay");
+            overlayField.setAccessible(true);
+            Object overlay = overlayField.get(null);
+            return overlay != null && (boolean) overlay.getClass().getMethod("searchFocused").invoke(overlay);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
     }
 
     private static final java.util.Map<String, RecipeDrawing> DRAWINGS = new java.util.LinkedHashMap<>(16, 0.75f, true) {

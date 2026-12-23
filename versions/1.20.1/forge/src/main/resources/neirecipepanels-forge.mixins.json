@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "gtnhqol.neirecipepanels.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "neirecipepanels.refmap.json",
+  "client": [
+    "ContainerScreenAccessor",
+    "ItemIconMixin",
+    "KeyboardHandlerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
