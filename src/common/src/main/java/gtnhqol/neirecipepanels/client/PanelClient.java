@@ -262,7 +262,7 @@ public final class PanelClient {
         if (recipe == usage || NeiCompat.takesKeys()) return false;
 
         ItemStack stack = NeiCompat.hoveredStack();
-        if (stack.isEmpty() && !NeiCompat.coversMouse(screen)) {
+        if (stack.isEmpty() && !NeiCompat.coversMouse()) {
             //#if >=26.4
             var widget = ((ContainerScreenAccessor) container).neirecipepanels$hoveredWidget();
             Slot slot = widget == null ? null : widget.slot();
