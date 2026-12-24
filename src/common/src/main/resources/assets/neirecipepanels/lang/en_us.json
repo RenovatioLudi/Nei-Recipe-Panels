@@ -13,7 +13,7 @@
   "neirecipepanels.button.needBlueprint": "Needs a Recipe Blueprint",
   "neirecipepanels.button.unsupported": "This recipe cannot be imprinted",
 
-  "neirecipepanels.nei.tooOld": "NEI Recipe Panels needs a newer NEI Rewrite than the released 1.4.2. Recipes can't be imprinted until you update NEI.",
+  "neirecipepanels.nei.tooOld": "NEI Recipe Panels needs NEI Rewrite 1.5.0 or newer. Recipes can't be imprinted until you update NEI.",
   "neirecipepanels.recipe.ready": "Recipe available",
   "neirecipepanels.recipe.choices_adjusted": "Some saved choices are unavailable; showing current alternatives.",
   "neirecipepanels.recipe.missing": "Recipe no longer available. Re-imprint this panel.",
