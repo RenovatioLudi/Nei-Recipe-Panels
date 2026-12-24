@@ -29,6 +29,6 @@ A client-and-server quality of life mod ported from GT New Horizons.
 [[dependencies.${mod_id}]]
     modId="notenoughitems"
     mandatory=false
-    versionRange="[0,)"
+    versionRange="[1.5.0,)"
     ordering="AFTER"
     side="CLIENT"
