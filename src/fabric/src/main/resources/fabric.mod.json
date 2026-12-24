@@ -16,11 +16,14 @@
   ],
   "depends": {
     "fabricloader": ">=${fabric_loader_version}",
-    "minecraft": "~${minecraft_version}",
+    "minecraft": "${minecraft_version}",
     "java": ">=${java_version}",
     "fabric-api": "*"
   },
   "suggests": {
     "notenoughitems": "*"
+  },
+  "breaks": {
+    "notenoughitems": "<1.5.0"
   }
 }

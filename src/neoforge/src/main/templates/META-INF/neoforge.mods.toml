@@ -34,7 +34,7 @@ Imprint NEI recipes onto placeable wall panels. Ported from GT New Horizons, mad
 [[dependencies.${mod_id}]]
     modId="notenoughitems"
     type="optional"
-    versionRange="[0,)"
+    versionRange="[1.5.0,)"
     ordering="AFTER"
     side="CLIENT"
 
