@@ -1,5 +1,7 @@
 # NEI Recipe Panels
 
+[![CurseForge downloads](https://cf.way2muchnoise.eu/1891202.svg)](https://www.curseforge.com/minecraft/mc-mods/nei-recipe-panels-modern)
+
 A client-and-server quality of life mod ported from [GTNewHorizons/Nei-Recipe-Panels](https://github.com/GTNewHorizons/Nei-Recipe-Panels) (tag `1.0.3`) to Minecraft 1.20.1 (Forge, Fabric) and 1.21.1, 26.1.2, 26.2, 26.3 and 26.4 (NeoForge, Fabric). Not affiliated with the GTNH team. It is still a work in progress.
 
 ## Usage
