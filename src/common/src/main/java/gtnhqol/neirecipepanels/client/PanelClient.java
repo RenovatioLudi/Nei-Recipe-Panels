@@ -128,9 +128,11 @@ public final class PanelClient {
         //#endif
     }
 
-    /** Client tick: draws queued panel pictures (1.20.1 and 1.21.1). */
+    /** Client tick: draws queued panel pictures and watches a recipe window opened from the world. */
     public static void onClientTick() {
-        if (NeiCompat.isLoaded()) PanelTextures.tick();
+        if (!NeiCompat.isLoaded()) return;
+        NeiCompat.tick();
+        PanelTextures.tick();
     }
 
     public static void onDisconnect() {

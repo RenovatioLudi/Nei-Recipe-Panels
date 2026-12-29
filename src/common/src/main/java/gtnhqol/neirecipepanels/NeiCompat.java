@@ -66,6 +66,10 @@ public final class NeiCompat {
         return loaded ? NeiBridge.hoveredStack() : net.minecraft.world.item.ItemStack.EMPTY;
     }
 
+    public static void tick() {
+        if (loaded) NeiBridge.tick();
+    }
+
     public static void clearDrawings() {
         if (loaded) NeiBridge.clearDrawings();
     }

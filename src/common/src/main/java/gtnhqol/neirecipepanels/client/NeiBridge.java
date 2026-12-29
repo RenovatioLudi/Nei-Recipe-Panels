@@ -145,6 +145,37 @@ public final class NeiBridge {
         return RecipeSnapshot.create(recipe.id().asString(), title, inputs, outputs, catalysts, selection);
     }
 
+    /** The inventory NEI opened only to have somewhere to show a hung panel's recipe, or null. */
+    private static net.minecraft.client.gui.screens.Screen openedInventory;
+
+    private static net.minecraft.client.gui.screens.Screen currentScreen() {
+        //#if >=26.2
+        return Minecraft.getInstance().gui.screen();
+        //#else
+        return Minecraft.getInstance().screen;
+        //#endif
+    }
+
+    /** Client tick: GTNH's recipe window over the world closes back to the game, not to the inventory under NEI's. */
+    public static void tick() {
+        if (openedInventory == null) return;
+        if (currentScreen() != openedInventory) {
+            openedInventory = null;
+        } else if (!API.takesClick(-1, -1, 2)) { // true while the recipe window or another NEI window is up
+            // "+" closes NEI's window so the player can craft what it put in the grid: leave the inventory open then
+            if (!craftingGridFilled()) openedInventory.onClose();
+            openedInventory = null;
+        }
+    }
+
+    private static boolean craftingGridFilled() {
+        var menu = Minecraft.getInstance().player.inventoryMenu;
+        for (int slot = 1; slot <= 4; slot++) {
+            if (menu.getSlot(slot).hasItem()) return true;
+        }
+        return false;
+    }
+
     /** Reopens a panel's imprinted recipe (or result usages when {@code usage} is true) in NEI. */
     public static boolean openPanelRecipe(CompoundTag rawSnapshot, boolean usage) {
         RecipeSnapshot snapshot = RecipeSnapshot.read(rawSnapshot);
@@ -159,6 +190,7 @@ public final class NeiBridge {
         }
         // GTNH resolves the recipe first for both keys and says why when it cannot (PanelRecipeOpener.java).
         // A result with no uses opens nothing and says nothing; a recipe with no result opens itself.
+        boolean fromGame = currentScreen() == null;
         boolean opened;
         ItemStack result = usage ? snapshot.firstOutputStack() : ItemStack.EMPTY;
         if (!result.isEmpty() && API.findRecipe(id).isPresent()) {
@@ -168,6 +200,7 @@ public final class NeiBridge {
             opened = API.openRecipe(id);
         }
         if (opened) {
+            if (fromGame) openedInventory = currentScreen();
             PanelClient.clearMissing(snapshot.recipeId());
             return true;
         }

@@ -2,6 +2,7 @@
 
 ## 0.1.1
 Closer to GTNH:
+- Closing the recipe opened from a hung panel returns to the game instead of the inventory.
 - With Jade installed, looking at an item on a hung panel shows that item.
 - The usage key over a panel whose result has no uses does nothing instead of printing a message.
 - A broken panel drops from the middle of the block, even with the `doTileDrops` game rule off.
