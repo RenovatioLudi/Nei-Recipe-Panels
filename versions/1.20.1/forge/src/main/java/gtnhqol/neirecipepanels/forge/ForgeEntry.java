@@ -43,7 +43,7 @@ public final class ForgeEntry {
         modBus.addListener(ForgeEntry::buildCreativeTabs);
 
         ForgeNet.register();
-        CraftingHelper.register(new BlueprintRecipe());
+        NEIRecipePanels.restoringBlocks = level -> level.restoringBlockSnapshots;
 
         MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player) {
@@ -79,6 +79,10 @@ public final class ForgeEntry {
     }
 
     private static void registerObjects(RegisterEvent event) {
+        // Forge's own place for recipe conditions: this event runs one mod at a time
+        event.register(ForgeRegistries.Keys.RECIPE_SERIALIZERS,
+                helper -> CraftingHelper.register(new BlueprintRecipe()));
+
         event.register(ForgeRegistries.Keys.BLOCKS, helper -> {
             BlockBehaviour.Properties props = BlockBehaviour.Properties.of()
                     .strength(0.3f)

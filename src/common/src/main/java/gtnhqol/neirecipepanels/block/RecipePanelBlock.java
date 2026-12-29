@@ -182,6 +182,7 @@ public class RecipePanelBlock extends Block implements EntityBlock {
 
     /** GTNH spawns the panel itself at the block's centre, so the doTileDrops game rule does not stop it. */
     static void spawnDrop(Level level, BlockPos pos, ItemStack drop) {
+        if (NEIRecipePanels.restoringBlocks.test(level)) return;
         ItemEntity item = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, drop);
         item.setDefaultPickUpDelay();
         level.addFreshEntity(item);

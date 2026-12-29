@@ -43,6 +43,8 @@ public final class NeoForgeEntry {
         NEIRecipePanels.configDir = FMLPaths.CONFIGDIR.get();
         PanelConfig.load(NEIRecipePanels.configDir);
 
+        NEIRecipePanels.restoringBlocks = level -> level.restoringBlockSnapshots;
+
         NEIRecipePanels.toPlayer = (player, packet) -> {
             if (!(packet instanceof CustomPacketPayload payload)) return;
             //#if >=26.1.2

@@ -64,6 +64,7 @@ public final class PanelTextures {
     private static final long ANIMATION_BUDGET_NS = 2_000_000; // GTNH PanelFboManager.FRAME_BUDGET_NS
     private static TextureTarget scratch;
     private static final long QUEUE_BUDGET_NS = 4_000_000; // GTNH draws for 2 ms a frame; this runs once a tick
+    private static final int QUEUE_PER_TICK = 4;
     private static Object level;
 
     private PanelTextures() {}
@@ -199,8 +200,8 @@ public final class PanelTextures {
         if (mc.level == null) return;
         // GTNH draws every picture again after a world change and a resource reload (pack, language, F3+T)
         if (level != mc.level || PanelClient.reloading(mc)) {
-            level = mc.level;
             clear();
+            level = mc.level;
             if (PanelClient.reloading(mc)) return;
         }
         long now = System.nanoTime();
@@ -235,7 +236,8 @@ public final class PanelTextures {
         Entry queued = key == null ? null : ENTRIES.get(key);
         if (queued != null) draw(mc, queued);
         // more of the waiting panels while there is time, as GTNH does
-        while (System.nanoTime() - now < QUEUE_BUDGET_NS && (key = QUEUE.poll()) != null) {
+        for (int more = 1; more < QUEUE_PER_TICK && System.nanoTime() - now < QUEUE_BUDGET_NS
+                && (key = QUEUE.poll()) != null; more++) {
             Entry next = ENTRIES.get(key);
             if (next != null) draw(mc, next);
         }
@@ -274,6 +276,7 @@ public final class PanelTextures {
         for (Entry e : ENTRIES.values()) release(e);
         ENTRIES.clear();
         QUEUE.clear();
+        level = null; // don't keep a left world in memory
     }
 
     private static void release(Entry e) {
@@ -309,6 +312,7 @@ public final class PanelTextures {
         }
         int px = side * PanelConfig.Client.supersample;
 
+        if (e.target != null && e.target.width != px) release(e);
         if (e.target == null) {
             if (overBudget(e, px)) return;
             e.target = new TextureTarget(px, px, true, Minecraft.ON_OSX);
@@ -460,6 +464,7 @@ public final class PanelTextures {
     private static GuiRenderer renderer;
     private static TextureTarget scratch;
     private static final long QUEUE_BUDGET_NS = 4_000_000; // GTNH draws for 2 ms a frame; this runs once a tick
+    private static final int QUEUE_PER_TICK = 4;
     private static Object level;
 
     private PanelTextures() {}
@@ -569,8 +574,8 @@ public final class PanelTextures {
         if (mc.level == null) return;
         // GTNH draws every picture again after a world change and a resource reload (pack, language, F3+T)
         if (level != mc.level || PanelClient.reloading(mc)) {
-            level = mc.level;
             clear();
+            level = mc.level;
             if (PanelClient.reloading(mc)) return;
         }
         long now = System.nanoTime();
@@ -604,7 +609,8 @@ public final class PanelTextures {
         Entry queued = key == null ? null : ENTRIES.get(key);
         if (queued != null) draw(mc, queued);
         // more of the waiting panels while there is time, as GTNH does
-        while (System.nanoTime() - now < QUEUE_BUDGET_NS && (key = QUEUE.poll()) != null) {
+        for (int more = 1; more < QUEUE_PER_TICK && System.nanoTime() - now < QUEUE_BUDGET_NS
+                && (key = QUEUE.poll()) != null; more++) {
             Entry next = ENTRIES.get(key);
             if (next != null) draw(mc, next);
         }
@@ -643,6 +649,7 @@ public final class PanelTextures {
         for (Entry e : ENTRIES.values()) release(e);
         ENTRIES.clear();
         QUEUE.clear();
+        level = null; // don't keep a left world in memory
         if (renderer != null) {
             renderer.close();
             renderer = null;
@@ -693,6 +700,7 @@ public final class PanelTextures {
         int px = side * ss;
 
         if (e.reading) return;
+        if (e.target != null && e.target.width != px) release(e);
         if (e.target == null) {
             if (overBudget(e, px)) return;
             e.target = PanelGpu.newTarget(px);

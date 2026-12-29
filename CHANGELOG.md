@@ -9,8 +9,6 @@ Closer to GTNH:
 - Panels no longer hang on glass, ice or other see-through blocks. One already hung there drops when that block changes.
 - A panel with a hidden background stays hidden when its recipe is gone.
 - The loading and failure notices no longer show the panel's name.
-- A panel whose recipe now matches more than one says so.
-- An unbound NEI recipe or usage key no longer acts as R or U over a panel item.
 - The settings screen dims the world without blurring it.
 - `recipe.registerBlueprintRecipe=false` removes both crafting recipes.
 - `client.textureBudgetMB` limits the memory panel pictures use.

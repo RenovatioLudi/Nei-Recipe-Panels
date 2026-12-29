@@ -36,6 +36,12 @@ public final class NEIRecipePanels {
     /** Server -> player packet sender, wired by the active loader entrypoint. */
     public static BiConsumer<ServerPlayer, Object> toPlayer = (player, packet) -> {};
 
+    /**
+     * True while (Neo)Forge puts a block back after another mod cancelled its placement; the player keeps the item then.
+     * Set by those loaders' entry points.
+     */
+    public static java.util.function.Predicate<net.minecraft.world.level.Level> restoringBlocks = level -> false;
+
     /** Client hooks; remains the no-op implementation on dedicated servers. */
     public static ClientHooks client = new ClientHooks() {};
 

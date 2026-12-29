@@ -159,15 +159,13 @@ public final class NeiBridge {
         }
         // GTNH resolves the recipe first for both keys and says why when it cannot (PanelRecipeOpener.java).
         // A result with no uses opens nothing and says nothing; a recipe with no result opens itself.
-        boolean opened = false;
-        if (!"neirecipepanels.recipe.ambiguous".equals(statusKey(snapshot))) {
-            ItemStack result = usage ? snapshot.firstOutputStack() : ItemStack.EMPTY;
-            if (!result.isEmpty() && API.findRecipe(id).isPresent()) {
-                API.openUsages(result);
-                opened = true;
-            } else {
-                opened = API.openRecipe(id);
-            }
+        boolean opened;
+        ItemStack result = usage ? snapshot.firstOutputStack() : ItemStack.EMPTY;
+        if (!result.isEmpty() && API.findRecipe(id).isPresent()) {
+            API.openUsages(result);
+            opened = true;
+        } else {
+            opened = API.openRecipe(id);
         }
         if (opened) {
             PanelClient.clearMissing(snapshot.recipeId());
@@ -238,7 +236,8 @@ public final class NeiBridge {
             case READY -> "";
             case CHOICES_ADJUSTED -> "neirecipepanels.recipe.choices_adjusted";
             case MISSING -> "neirecipepanels.recipe.missing";
-            case AMBIGUOUS -> "neirecipepanels.recipe.ambiguous";
+            // NEI cannot tell exact duplicates from different recipes; GTNH shows the first duplicate without a word
+            case AMBIGUOUS -> "";
             case LOADING -> "neirecipepanels.recipe.loading";
         };
     }

@@ -146,7 +146,7 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         String nei = NEIRecipePanels.client.statusKey(snapshot);
         if (isHidden(nei)) {
             state.showStatus = true;
-            state.statusKey = nei;
+            state.statusKey = onPanel(nei);
             state.layout = PanelLayout.compute(null, settings);
             return;
         }
@@ -355,7 +355,7 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
             statusKey = "neirecipepanels.render.capacity";
         } else if (isHidden(NEIRecipePanels.client.statusKey(snapshot))) {
             showStatus = true;
-            statusKey = NEIRecipePanels.client.statusKey(snapshot);
+            statusKey = onPanel(NEIRecipePanels.client.statusKey(snapshot));
         }
 
         ResourceLocation drawn = null;
@@ -497,8 +497,12 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
 
     /** NEI's statuses with no recipe to draw. */
     private static boolean isHidden(String key) {
-        return key.equals("neirecipepanels.recipe.missing") || key.equals("neirecipepanels.recipe.loading")
-                || key.equals("neirecipepanels.recipe.ambiguous");
+        return key.equals("neirecipepanels.recipe.missing") || key.equals("neirecipepanels.recipe.loading");
+    }
+
+    /** What a panel says for a status: "Waiting for NEI" is for tooltips and chat, the panel itself is loading. */
+    private static String onPanel(String key) {
+        return key.equals("neirecipepanels.recipe.loading") ? "neirecipepanels.render.loading" : key;
     }
 
     /**
