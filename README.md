@@ -18,12 +18,16 @@ A client-and-server quality of life mod ported from [GTNewHorizons/Nei-Recipe-Pa
 NEI Rewrite is optional. If you install it, use 1.5.0 or newer: the game refuses to start with an older one.
 
 ## Tested
-On all twelve version and loader pairs, with NEI Rewrite 1.5.0: imprinting with the Panel button, hanging panels on every face, the settings screen, breaking, item animation, the Shift icon, the recipe and usage keys over a panel item, and water next to a panel. Screenshots of a hung panel match GTNH's at GUI scales 2 and 3.
+0.1.1, on all twelve version and loader pairs with a development build of NEI Rewrite 1.5.0 and with Jade: the picture on a hung panel, its Jade line, opening its recipe and closing back to the game, the settings screen, reloading resources and breaking it in survival.
+
+0.1.0, on all twelve pairs: imprinting with the Panel button, hanging panels on every face, item animation, the Shift icon, the recipe and usage keys over a panel item, and water next to a panel. Screenshots of a hung panel matched GTNH's at GUI scales 2 and 3.
 
 ## Known differences from GTNH
 - Without NEI Rewrite, a panel shows a simpler layout of slots, arrow and counts drawn by this mod.
 - Right-clicking a hung panel opens its recipe with alternatives cycling, where GTNH keeps the ones shown on the panel. NEI Rewrite cannot open a recipe with fixed choices yet.
 - There is no settings screen in the mod list; edit the config file.
+- Where NEI Rewrite cannot tell two recipes apart, the panel shows the first one without saying so, where GTNH says that several match.
+- The server does not limit how fast a player can ask it to make or change panels, where GTNH does.
 
 ## Building
 `tools/build.sh all` builds every version into `dist/dev/`.
