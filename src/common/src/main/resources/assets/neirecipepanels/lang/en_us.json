@@ -30,6 +30,8 @@
   "neirecipepanels.chat.needBlueprint": "You need a Recipe Blueprint to do that.",
   "neirecipepanels.chat.notAllowed": "You are not allowed to imprint recipe panels here.",
 
+  "config.jade.plugin_neirecipepanels.panel_stack": "Recipe Panel Item",
+
   "neirecipepanels.config.title": "Recipe Panel",
   "neirecipepanels.config.name": "Name",
   "neirecipepanels.config.background.shown": "Background: Shown",

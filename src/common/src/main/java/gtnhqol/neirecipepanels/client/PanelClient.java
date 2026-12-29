@@ -119,6 +119,15 @@ public final class PanelClient {
         }
     }
 
+    /** True while resources reload (the Mojang loading screen is up). */
+    static boolean reloading(Minecraft mc) {
+        //#if >=26.2
+        return mc.gui.overlay() instanceof net.minecraft.client.gui.screens.LoadingOverlay;
+        //#else
+        return mc.getOverlay() instanceof net.minecraft.client.gui.screens.LoadingOverlay;
+        //#endif
+    }
+
     /** Client tick: draws queued panel pictures (1.20.1 and 1.21.1). */
     public static void onClientTick() {
         if (NeiCompat.isLoaded()) PanelTextures.tick();
@@ -221,14 +230,14 @@ public final class PanelClient {
     //#if >=26.1.2
     private static boolean isNeiKey(String name, int fallback, net.minecraft.client.input.KeyEvent key) {
         for (net.minecraft.client.KeyMapping mapping : Minecraft.getInstance().options.keyMappings) {
-            if (mapping.getName().equals(name) && !mapping.isUnbound()) return mapping.matches(key);
+            if (mapping.getName().equals(name)) return !mapping.isUnbound() && mapping.matches(key);
         }
         return key.key() == fallback;
     }
     //#else
     private static boolean isNeiKey(String name, int fallback, int keyCode, int scanCode) {
         for (net.minecraft.client.KeyMapping mapping : Minecraft.getInstance().options.keyMappings) {
-            if (mapping.getName().equals(name) && !mapping.isUnbound()) return mapping.matches(keyCode, scanCode);
+            if (mapping.getName().equals(name)) return !mapping.isUnbound() && mapping.matches(keyCode, scanCode);
         }
         return keyCode == fallback;
     }

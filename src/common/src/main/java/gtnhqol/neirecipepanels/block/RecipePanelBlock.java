@@ -4,6 +4,7 @@ import gtnhqol.neirecipepanels.NEIRecipePanels;
 import gtnhqol.neirecipepanels.item.RecipePanelItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.nbt.CompoundTag;
 //#if >=26.1.2
 import net.minecraft.util.RandomSource;
@@ -86,8 +87,7 @@ public class RecipePanelBlock extends Block implements EntityBlock {
     @Override
     public boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
         Direction face = state.getValue(FACING);
-        BlockPos support = pos.relative(face.getOpposite());
-        return level.getBlockState(support).isFaceSturdy(level, support, face);
+        return holdsPanel(level, pos.relative(face.getOpposite()), face);
     }
 
     //#if >=26.1.2
@@ -175,9 +175,22 @@ public class RecipePanelBlock extends Block implements EntityBlock {
         if (be instanceof RecipePanelBlockEntity panel && !panel.isDropSuppressed()) {
             ItemStack drop = panelStackFor(panel);
             if (!drop.isEmpty()) {
-                Block.popResource(level, pos, drop);
+                spawnDrop(level, pos, drop);
             }
         }
+    }
+
+    /** GTNH spawns the panel itself at the block's centre, so the doTileDrops game rule does not stop it. */
+    static void spawnDrop(Level level, BlockPos pos, ItemStack drop) {
+        ItemEntity item = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, drop);
+        item.setDefaultPickUpDelay();
+        level.addFreshEntity(item);
+    }
+
+    /** GTNH isSideSolid: a flat face of an opaque block. Glass, ice and other see-through blocks hold no panel. */
+    public static boolean holdsPanel(LevelReader level, BlockPos support, Direction face) {
+        BlockState state = level.getBlockState(support);
+        return state.canOcclude() && state.isFaceSturdy(level, support, face);
     }
 
     //#if >=26.1.2

@@ -1,5 +1,8 @@
 {
   "type": "minecraft:crafting_shapeless",
+  "neoforge:conditions": [{ "type": "neirecipepanels:blueprint_recipe" }],
+  "fabric:load_conditions": [{ "condition": "neirecipepanels:blueprint_recipe" }],
+  "conditions": [{ "type": "neirecipepanels:blueprint_recipe" }],
   "ingredients": [
     "minecraft:paper",
     "minecraft:paper",

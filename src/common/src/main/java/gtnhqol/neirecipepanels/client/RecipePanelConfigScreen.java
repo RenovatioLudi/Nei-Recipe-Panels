@@ -147,6 +147,24 @@ public final class RecipePanelConfigScreen extends Screen {
     }
     //#endif
 
+    // GTNH only dims the world behind this screen; newer games would blur it too
+    //#if >=26.4
+    @Override
+    public void extractBackground(GuiGraphicsExtractor g) {
+        extractTransparentBackground(g);
+    }
+    //#elif >=26.1.2
+    @Override
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        extractTransparentBackground(g);
+    }
+    //#elif >=1.21.1
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        renderTransparentBackground(g);
+    }
+    //#endif
+
     @Override
     public boolean isPauseScreen() {
         return false;

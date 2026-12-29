@@ -25,6 +25,9 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.conditions.ICondition;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import com.mojang.serialization.MapCodec;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -50,6 +53,7 @@ public final class NeoForgeEntry {
         };
 
         modBus.addListener(NeoForgeEntry::registerObjects);
+        modBus.addListener(NeoForgeEntry::registerConditions);
         modBus.addListener(NeoForgeEntry::buildCreativeTabs);
         modBus.addListener(NeoForgeEntry::registerPayloads);
 
@@ -58,6 +62,27 @@ public final class NeoForgeEntry {
                 PanelServer.onPlayerJoin(player);
             }
         });
+    }
+
+    /** recipe.registerBlueprintRecipe=false leaves out both of the mod's crafting recipes, as in GTNH. */
+    private static void registerConditions(RegisterEvent event) {
+        event.register(NeoForgeRegistries.Keys.CONDITION_CODECS,
+                helper -> helper.register(NEIRecipePanels.id("blueprint_recipe"), BlueprintRecipe.CODEC));
+    }
+
+    private record BlueprintRecipe() implements ICondition {
+
+        static final MapCodec<BlueprintRecipe> CODEC = MapCodec.unit(new BlueprintRecipe());
+
+        @Override
+        public boolean test(IContext context) {
+            return PanelConfig.Recipe.registerBlueprintRecipe;
+        }
+
+        @Override
+        public MapCodec<? extends ICondition> codec() {
+            return CODEC;
+        }
     }
 
     private static void registerObjects(RegisterEvent event) {

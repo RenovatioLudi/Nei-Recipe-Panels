@@ -9,7 +9,8 @@
   "environment": "*",
   "entrypoints": {
     "main": ["gtnhqol.neirecipepanels.fabric.FabricEntry"],
-    "client": ["gtnhqol.neirecipepanels.fabric.FabricClient"]
+    "client": ["gtnhqol.neirecipepanels.fabric.FabricClient"],
+    "jade": ["gtnhqol.neirecipepanels.compat.JadePlugin"]
   },
   "mixins": [
     { "config": "neirecipepanels.mixins.json", "environment": "client" }

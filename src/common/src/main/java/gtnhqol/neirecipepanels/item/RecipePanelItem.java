@@ -116,7 +116,7 @@ public class RecipePanelItem extends Item {
         if (player != null && (!player.mayUseItemAt(placePos, face, stack) || !level.mayInteract(player, placePos))) {
             return InteractionResult.PASS;
         }
-        if (!level.getBlockState(clickedPos).isFaceSturdy(level, clickedPos, face)) {
+        if (!RecipePanelBlock.holdsPanel(level, clickedPos, face)) {
             return InteractionResult.PASS;
         }
         BlockPlaceContext placeCtx = new BlockPlaceContext(context);

@@ -106,7 +106,7 @@ public class RecipePanelBlockEntity extends BlockEntity {
         if (level != null && !level.isClientSide() && !dropSuppressed) {
             ItemStack drop = RecipePanelBlock.panelStackFor(this);
             if (!drop.isEmpty()) {
-                Block.popResource(level, pos, drop);
+                RecipePanelBlock.spawnDrop(level, pos, drop);
             }
             dropSuppressed = true;
         }

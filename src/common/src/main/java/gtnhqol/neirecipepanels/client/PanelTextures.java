@@ -9,6 +9,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import net.minecraft.world.item.ItemStack;
 
 import codechicken.nei.api.RecipeDrawing;
 import com.mojang.blaze3d.pipeline.RenderTarget;
@@ -62,6 +63,8 @@ public final class PanelTextures {
     private static long nanosAtLastTick;
     private static final long ANIMATION_BUDGET_NS = 2_000_000; // GTNH PanelFboManager.FRAME_BUDGET_NS
     private static TextureTarget scratch;
+    private static final long QUEUE_BUDGET_NS = 4_000_000; // GTNH draws for 2 ms a frame; this runs once a tick
+    private static Object level;
 
     private PanelTextures() {}
 
@@ -74,6 +77,9 @@ public final class PanelTextures {
         ResourceLocation location;
         String renderedStatus;
         boolean failed;
+        /** Over the texture budget: no picture until another panel's is dropped. */
+        boolean capacityLimited;
+        long bytes;
         int[] area;
         boolean animate;
         long animatedAt;
@@ -135,9 +141,36 @@ public final class PanelTextures {
         return e != null && e.failed;
     }
 
+    /** The stack drawn at (u, v) of the picture, both 0 to 1 from its top left; empty while there is no picture. */
+    public static ItemStack stackAt(RecipeSnapshot snapshot, PanelSettings settings, float u, float v) {
+        Entry e = ENTRIES.get(key(snapshot, settings));
+        if (e == null || e.failed || e.location == null || e.area == null) return ItemStack.EMPTY;
+        RecipeDrawing drawing = NeiBridge.drawing(e.snapshot);
+        if (drawing == null) return ItemStack.EMPTY;
+        int[] at = PanelLayout.around(drawing.width(), drawing.height(), e.area);
+        return drawing.hoveredStack((int) (u * at[0]) - at[1], (int) (v * at[0]) - at[2]).orElse(ItemStack.EMPTY);
+    }
+
     /** True when this panel has no picture because {@link #MAX_PANELS} others have one. */
     public static boolean full(RecipeSnapshot snapshot, PanelSettings settings) {
-        return ENTRIES.size() >= MAX_PANELS && !ENTRIES.containsKey(key(snapshot, settings));
+        String key = key(snapshot, settings);
+        if (!ENTRIES.containsKey(key)) return ENTRIES.size() >= MAX_PANELS;
+        Entry e = ENTRIES.get(key);
+        if (e.capacityLimited) e.lastUsed = System.nanoTime();
+        return e.capacityLimited;
+    }
+
+    /** True when a mipmapped picture of {@code px} by {@code px} does not fit GTNH's textureBudgetMB; marks the entry. */
+    private static boolean overBudget(Entry e, int px) {
+        long bytes = 0;
+        for (int size = px; size > 0; size /= 2) bytes += (long) size * size * 4;
+        long used = 0;
+        for (Entry other : ENTRIES.values()) {
+            if (other != e && other.target != null) used += other.bytes;
+        }
+        e.capacityLimited = used + bytes > PanelConfig.Client.textureBudgetMB * 1024L * 1024L;
+        if (!e.capacityLimited) e.bytes = bytes;
+        return e.capacityLimited;
     }
 
     private static String key(RecipeSnapshot snapshot, PanelSettings settings) {
@@ -164,12 +197,25 @@ public final class PanelTextures {
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
+        // GTNH draws every picture again after a world change and a resource reload (pack, language, F3+T)
+        if (level != mc.level || PanelClient.reloading(mc)) {
+            level = mc.level;
+            clear();
+            if (PanelClient.reloading(mc)) return;
+        }
         long now = System.nanoTime();
+        boolean freed = false;
         for (Iterator<Entry> it = ENTRIES.values().iterator(); it.hasNext();) {
             Entry e = it.next();
             if (now - e.lastUsed > EVICT_AFTER_NS) {
                 release(e);
                 it.remove();
+                freed = true;
+            }
+        }
+        if (freed) {
+            for (Entry e : ENTRIES.values()) {
+                if (e.capacityLimited) QUEUE.add(e.key);
             }
         }
         String key = QUEUE.poll();
@@ -188,6 +234,11 @@ public final class PanelTextures {
         }
         Entry queued = key == null ? null : ENTRIES.get(key);
         if (queued != null) draw(mc, queued);
+        // more of the waiting panels while there is time, as GTNH does
+        while (System.nanoTime() - now < QUEUE_BUDGET_NS && (key = QUEUE.poll()) != null) {
+            Entry next = ENTRIES.get(key);
+            if (next != null) draw(mc, next);
+        }
         // GTNH re-renders the items of the panels the player stands near, once a tick, and stops at 2 ms of work; the
         // ones left out go first the next time
         List<Entry> near = new ArrayList<>();
@@ -259,6 +310,7 @@ public final class PanelTextures {
         int px = side * PanelConfig.Client.supersample;
 
         if (e.target == null) {
+            if (overBudget(e, px)) return;
             e.target = new TextureTarget(px, px, true, Minecraft.ON_OSX);
             e.texture = new PanelTexture(e.target);
             e.location = NEIRecipePanels.id("dynamic/panel_" + (counter++));
@@ -359,6 +411,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.world.item.ItemStack;
 
 import codechicken.nei.api.RecipeDrawing;
 import com.mojang.blaze3d.pipeline.RenderTarget;
@@ -406,6 +459,8 @@ public final class PanelTextures {
     private static GuiRenderState state;
     private static GuiRenderer renderer;
     private static TextureTarget scratch;
+    private static final long QUEUE_BUDGET_NS = 4_000_000; // GTNH draws for 2 ms a frame; this runs once a tick
+    private static Object level;
 
     private PanelTextures() {}
 
@@ -420,6 +475,9 @@ public final class PanelTextures {
         boolean reading;
         String renderedStatus;
         boolean failed;
+        /** Over the texture budget: no picture until another panel's is dropped. */
+        boolean capacityLimited;
+        long bytes;
         boolean animate;
         long animatedAt;
         /** What the drawing paints, {minX, minY, maxX, maxY} from its corner; null until the GPU has answered. */
@@ -455,9 +513,36 @@ public final class PanelTextures {
         return e != null && e.failed;
     }
 
+    /** The stack drawn at (u, v) of the picture, both 0 to 1 from its top left; empty while there is no picture. */
+    public static ItemStack stackAt(RecipeSnapshot snapshot, PanelSettings settings, float u, float v) {
+        Entry e = ENTRIES.get(key(snapshot, settings));
+        if (e == null || e.failed || e.location == null || e.area == null) return ItemStack.EMPTY;
+        RecipeDrawing drawing = NeiBridge.drawing(e.snapshot);
+        if (drawing == null) return ItemStack.EMPTY;
+        int[] at = PanelLayout.around(drawing.width(), drawing.height(), e.area);
+        return drawing.hoveredStack((int) (u * at[0]) - at[1], (int) (v * at[0]) - at[2]).orElse(ItemStack.EMPTY);
+    }
+
     /** True when this panel has no picture because {@link #MAX_PANELS} others have one. */
     public static boolean full(RecipeSnapshot snapshot, PanelSettings settings) {
-        return ENTRIES.size() >= MAX_PANELS && !ENTRIES.containsKey(key(snapshot, settings));
+        String key = key(snapshot, settings);
+        if (!ENTRIES.containsKey(key)) return ENTRIES.size() >= MAX_PANELS;
+        Entry e = ENTRIES.get(key);
+        if (e.capacityLimited) e.lastUsed = System.nanoTime();
+        return e.capacityLimited;
+    }
+
+    /** True when a mipmapped picture of {@code px} by {@code px} does not fit GTNH's textureBudgetMB; marks the entry. */
+    private static boolean overBudget(Entry e, int px) {
+        long bytes = 0;
+        for (int size = px; size > 0; size /= 2) bytes += (long) size * size * 4;
+        long used = 0;
+        for (Entry other : ENTRIES.values()) {
+            if (other != e && other.target != null) used += other.bytes;
+        }
+        e.capacityLimited = used + bytes > PanelConfig.Client.textureBudgetMB * 1024L * 1024L;
+        if (!e.capacityLimited) e.bytes = bytes;
+        return e.capacityLimited;
     }
 
     private static String key(RecipeSnapshot snapshot, PanelSettings settings) {
@@ -482,12 +567,25 @@ public final class PanelTextures {
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
+        // GTNH draws every picture again after a world change and a resource reload (pack, language, F3+T)
+        if (level != mc.level || PanelClient.reloading(mc)) {
+            level = mc.level;
+            clear();
+            if (PanelClient.reloading(mc)) return;
+        }
         long now = System.nanoTime();
+        boolean freed = false;
         for (Iterator<Entry> it = ENTRIES.values().iterator(); it.hasNext();) {
             Entry e = it.next();
             if (now - e.lastUsed > EVICT_AFTER_NS) {
                 release(e);
                 it.remove();
+                freed = true;
+            }
+        }
+        if (freed) {
+            for (Entry e : ENTRIES.values()) {
+                if (e.capacityLimited) QUEUE.add(e.key);
             }
         }
         String key = QUEUE.poll();
@@ -505,6 +603,11 @@ public final class PanelTextures {
         }
         Entry queued = key == null ? null : ENTRIES.get(key);
         if (queued != null) draw(mc, queued);
+        // more of the waiting panels while there is time, as GTNH does
+        while (System.nanoTime() - now < QUEUE_BUDGET_NS && (key = QUEUE.poll()) != null) {
+            Entry next = ENTRIES.get(key);
+            if (next != null) draw(mc, next);
+        }
         // GTNH re-renders the items of the panels the player stands near, once a tick, and stops at 2 ms of work; the
         // ones left out go first the next time
         List<Entry> near = new ArrayList<>();
@@ -591,6 +694,7 @@ public final class PanelTextures {
 
         if (e.reading) return;
         if (e.target == null) {
+            if (overBudget(e, px)) return;
             e.target = PanelGpu.newTarget(px);
             e.location = NEIRecipePanels.id("dynamic/panel_" + (counter++));
             e.picture = new PanelGpu.Picture(px);
@@ -693,6 +797,11 @@ public final class PanelTextures {
 
     public static long animationNanos() {
         return 0;
+    }
+
+    public static net.minecraft.world.item.ItemStack stackAt(gtnhqol.neirecipepanels.recipe.RecipeSnapshot snapshot,
+            gtnhqol.neirecipepanels.config.PanelSettings settings, float u, float v) {
+        return net.minecraft.world.item.ItemStack.EMPTY;
     }
 
     public static void clear() {}

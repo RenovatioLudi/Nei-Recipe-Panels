@@ -67,7 +67,16 @@ obfuscation {
     }
 }
 
+// Jade, optional: compiled against, never bundled.
+repositories {
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+}
+
 dependencies {
+    modCompileOnly "maven.modrinth:jade:${jade_forge}"
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
     // NEI Rewrite (optional, mod id notenoughitems): compiled against, never bundled. See neiDevJar in the root
     // build.gradle. Plain compileOnly: ModDevGradle's modCompileOnly takes only Maven coordinates, not a file. NEI's own

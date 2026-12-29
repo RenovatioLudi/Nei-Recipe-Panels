@@ -66,7 +66,16 @@ configurations {
 // which NeoForge 26.1.2 before 26.1.2.114 cannot read.
 configurations.compileClasspath.resolutionStrategy.force 'net.fabricmc:sponge-mixin:0.15.4+mixin.0.8.7'
 
+// Jade, optional: compiled against, never bundled.
+repositories {
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+}
+
 dependencies {
+    compileOnly "maven.modrinth:jade:${jade_neoforge}"
     // NEI Rewrite, optional (see neiDevJar in ../build.gradle). Not bundled; the mod checks ModList before using it.
     compileOnly neiDevJar('neoforge')
 }

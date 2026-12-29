@@ -7,6 +7,8 @@ import gtnhqol.neirecipepanels.config.PanelConfig;
 import gtnhqol.neirecipepanels.item.RecipeBlueprintItem;
 import gtnhqol.neirecipepanels.item.RecipePanelItem;
 import gtnhqol.neirecipepanels.network.PanelServer;
+import com.google.gson.JsonObject;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
@@ -15,6 +17,9 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.crafting.CraftingHelper;
+import net.minecraftforge.common.crafting.conditions.ICondition;
+import net.minecraftforge.common.crafting.conditions.IConditionSerializer;
 import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -38,6 +43,7 @@ public final class ForgeEntry {
         modBus.addListener(ForgeEntry::buildCreativeTabs);
 
         ForgeNet.register();
+        CraftingHelper.register(new BlueprintRecipe());
 
         MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player) {
@@ -47,6 +53,28 @@ public final class ForgeEntry {
 
         if (FMLEnvironment.dist == Dist.CLIENT) {
             ForgeClient.init(modBus);
+        }
+    }
+
+    /** recipe.registerBlueprintRecipe=false leaves out both of the mod's crafting recipes, as in GTNH. */
+    private static final class BlueprintRecipe implements ICondition, IConditionSerializer<BlueprintRecipe> {
+
+        @Override
+        public ResourceLocation getID() {
+            return NEIRecipePanels.id("blueprint_recipe");
+        }
+
+        @Override
+        public boolean test(IContext context) {
+            return PanelConfig.Recipe.registerBlueprintRecipe;
+        }
+
+        @Override
+        public void write(JsonObject json, BlueprintRecipe value) {}
+
+        @Override
+        public BlueprintRecipe read(JsonObject json) {
+            return this;
         }
     }
 

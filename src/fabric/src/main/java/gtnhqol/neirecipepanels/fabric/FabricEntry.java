@@ -9,6 +9,12 @@ import gtnhqol.neirecipepanels.item.RecipePanelItem;
 import gtnhqol.neirecipepanels.network.Packets;
 import gtnhqol.neirecipepanels.network.PanelServer;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.resource.conditions.v1.ResourceConditions;
+//#if >=1.21.1
+import com.mojang.serialization.MapCodec;
+import net.fabricmc.fabric.api.resource.conditions.v1.ResourceCondition;
+import net.fabricmc.fabric.api.resource.conditions.v1.ResourceConditionType;
+//#endif
 //#if >=26.1.2
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -49,6 +55,14 @@ public final class FabricEntry implements ModInitializer {
     public void onInitialize() {
         NEIRecipePanels.configDir = FabricLoader.getInstance().getConfigDir();
         PanelConfig.load(NEIRecipePanels.configDir);
+
+        // recipe.registerBlueprintRecipe=false leaves out both of the mod's crafting recipes, as in GTNH
+        //#if >=1.21.1
+        ResourceConditions.register(BlueprintRecipe.TYPE);
+        //#else
+        ResourceConditions.register(NEIRecipePanels.id("blueprint_recipe"),
+                json -> PanelConfig.Recipe.registerBlueprintRecipe);
+        //#endif
 
         BlockBehaviour.Properties blockProps = BlockBehaviour.Properties.of()
                 .strength(0.3f)
@@ -147,4 +161,54 @@ public final class FabricEntry implements ModInitializer {
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> PanelServer.onPlayerJoin(handler.player));
     }
+
+    //#if >=26.4
+    private record BlueprintRecipe() implements ResourceCondition {
+
+        static final ResourceConditionType<BlueprintRecipe> TYPE = ResourceConditionType.create(
+                NEIRecipePanels.id("blueprint_recipe"), MapCodec.unit(new BlueprintRecipe()));
+
+        @Override
+        public ResourceConditionType<?> getType() {
+            return TYPE;
+        }
+
+        @Override
+        public boolean test(net.minecraft.core.HolderGetter.Provider registries) {
+            return PanelConfig.Recipe.registerBlueprintRecipe;
+        }
+    }
+    //#elif >=26.1.2
+    private record BlueprintRecipe() implements ResourceCondition {
+
+        static final ResourceConditionType<BlueprintRecipe> TYPE = ResourceConditionType.create(
+                NEIRecipePanels.id("blueprint_recipe"), MapCodec.unit(new BlueprintRecipe()));
+
+        @Override
+        public ResourceConditionType<?> getType() {
+            return TYPE;
+        }
+
+        @Override
+        public boolean test(net.minecraft.resources.RegistryOps.RegistryInfoLookup registries) {
+            return PanelConfig.Recipe.registerBlueprintRecipe;
+        }
+    }
+    //#elif >=1.21.1
+    private record BlueprintRecipe() implements ResourceCondition {
+
+        static final ResourceConditionType<BlueprintRecipe> TYPE = ResourceConditionType.create(
+                NEIRecipePanels.id("blueprint_recipe"), MapCodec.unit(new BlueprintRecipe()));
+
+        @Override
+        public ResourceConditionType<?> getType() {
+            return TYPE;
+        }
+
+        @Override
+        public boolean test(net.minecraft.core.HolderLookup.Provider registries) {
+            return PanelConfig.Recipe.registerBlueprintRecipe;
+        }
+    }
+    //#endif
 }

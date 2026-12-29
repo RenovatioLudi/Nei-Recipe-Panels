@@ -144,7 +144,7 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
             return;
         }
         String nei = NEIRecipePanels.client.statusKey(snapshot);
-        if (nei.equals("neirecipepanels.recipe.missing") || nei.equals("neirecipepanels.recipe.loading")) {
+        if (isHidden(nei)) {
             state.showStatus = true;
             state.statusKey = nei;
             state.layout = PanelLayout.compute(null, settings);
@@ -221,7 +221,7 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         // 1. Backdrop, slots, and crafting arrow
         RenderType rt = RenderTypes.text(NEIRecipePanels.client.isNeiLoaded() ? NEI_BG : PANEL_BG);
         collector.submitCustomGeometry(poseStack, rt, (pose, consumer) -> {
-            if (!state.transparent || state.showStatus) {
+            if (!state.transparent || (state.showStatus && isPlaceholder(state.statusKey))) {
                 emitNineSlice(pose, consumer, side, half, pxScale, 0.0f);
             }
             if (!state.showStatus) {
@@ -240,9 +240,10 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         });
 
         // 2. Title & status text
-        int textColor = 0xFF000000 | (state.transparent && !state.showStatus ? TEXT_TRANSPARENT : TEXT_OPAQUE);
+        boolean placeholder = state.showStatus && isPlaceholder(state.statusKey);
+        int textColor = 0xFF000000 | (state.transparent && !placeholder ? TEXT_TRANSPARENT : TEXT_OPAQUE);
         boolean shadow = false;
-        if (!layout.title.isEmpty()) {
+        if (!placeholder && !layout.title.isEmpty()) {
             String trimmed = font.plainSubstrByWidth(layout.title, side - 16);
             float tx = (side - font.width(trimmed)) * 0.5f;
             poseStack.pushPose();
@@ -388,7 +389,8 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         // 1. Backdrop, slots, and crafting arrow
         VertexConsumer consumer = buffers.getBuffer(RenderType.text(NEIRecipePanels.client.isNeiLoaded() ? NEI_BG : PANEL_BG));
         PoseStack.Pose pose = poseStack.last();
-        if (!settings.transparent || showStatus) {
+        boolean placeholder = showStatus && isPlaceholder(statusKey);
+        if (!settings.transparent || placeholder) {
             emitNineSlice(pose, consumer, side, half, pxScale, 0.0f);
         }
         if (!showStatus) {
@@ -406,9 +408,9 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         }
 
         // 2. Title & status text
-        int textColor = settings.transparent && !showStatus ? TEXT_TRANSPARENT : TEXT_OPAQUE;
+        int textColor = settings.transparent && !placeholder ? TEXT_TRANSPARENT : TEXT_OPAQUE;
         boolean shadow = false;
-        if (!layout.title.isEmpty()) {
+        if (!placeholder && !layout.title.isEmpty()) {
             String trimmed = font.plainSubstrByWidth(layout.title, side - 16);
             float tx = (side - font.width(trimmed)) * 0.5f;
             poseStack.pushPose();
@@ -493,8 +495,18 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         return pct + "%";
     }
 
+    /** NEI's statuses with no recipe to draw. */
     private static boolean isHidden(String key) {
-        return key.equals("neirecipepanels.recipe.missing") || key.equals("neirecipepanels.recipe.loading");
+        return key.equals("neirecipepanels.recipe.missing") || key.equals("neirecipepanels.recipe.loading")
+                || key.equals("neirecipepanels.recipe.ambiguous");
+    }
+
+    /**
+     * GTNH's placeholder while a picture is not there (loading, failed, over capacity): always the backdrop, never a
+     * title. A panel whose recipe is gone is drawn like any panel, so a hidden background stays hidden.
+     */
+    private static boolean isPlaceholder(String key) {
+        return key.startsWith("neirecipepanels.render.");
     }
 
     private static void beginFace(PoseStack poseStack, Direction face) {
@@ -606,8 +618,6 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         if (tile == null || !tile.hasSnapshot() || hitVec == null) return ItemStack.EMPTY;
         RecipeSnapshot snapshot = RecipeSnapshot.read(tile.getSnapshot());
         if (snapshot == null) return ItemStack.EMPTY;
-        PanelLayout layout = PanelLayout.compute(snapshot, tile.settings());
-
         double rx = hitVec.x - (tile.getBlockPos().getX() + 0.5) + face.getStepX() * REACH;
         double ry = hitVec.y - (tile.getBlockPos().getY() + 0.5) + face.getStepY() * REACH;
         double rz = hitVec.z - (tile.getBlockPos().getZ() + 0.5) + face.getStepZ() * REACH;
@@ -628,8 +638,8 @@ public final class RecipePanelBlockEntityRenderer implements BlockEntityRenderer
         float v = (ly + half) / (2f * half);
         if (u < 0f || u > 1f || v < 0f || v > 1f) return ItemStack.EMPTY;
 
-        int fx = (int) (layout.side * u);
-        int fy = (int) (layout.side * (1f - v));
-        return layout.stackAt(fx, fy);
+        if (NEIRecipePanels.client.isNeiLoaded()) return PanelTextures.stackAt(snapshot, tile.settings(), u, 1f - v);
+        PanelLayout layout = PanelLayout.compute(snapshot, tile.settings());
+        return layout.stackAt((int) (layout.side * u), (int) (layout.side * (1f - v)));
     }
 }

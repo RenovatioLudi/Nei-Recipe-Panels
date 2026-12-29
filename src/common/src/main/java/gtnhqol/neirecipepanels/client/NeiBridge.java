@@ -158,12 +158,16 @@ public final class NeiBridge {
             return false;
         }
         // GTNH resolves the recipe first for both keys and says why when it cannot (PanelRecipeOpener.java).
-        boolean opened;
-        if (usage) {
-            ItemStack result = snapshot.firstOutputStack();
-            opened = API.findRecipe(id).isPresent() && !result.isEmpty() && API.openUsages(result);
-        } else {
-            opened = API.openRecipe(id);
+        // A result with no uses opens nothing and says nothing; a recipe with no result opens itself.
+        boolean opened = false;
+        if (!"neirecipepanels.recipe.ambiguous".equals(statusKey(snapshot))) {
+            ItemStack result = usage ? snapshot.firstOutputStack() : ItemStack.EMPTY;
+            if (!result.isEmpty() && API.findRecipe(id).isPresent()) {
+                API.openUsages(result);
+                opened = true;
+            } else {
+                opened = API.openRecipe(id);
+            }
         }
         if (opened) {
             PanelClient.clearMissing(snapshot.recipeId());
